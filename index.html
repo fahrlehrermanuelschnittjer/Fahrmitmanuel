@@ -467,6 +467,85 @@
       color: var(--highlight-yellow);
     }
 
+    footer {
+      text-align: center;
+      margin-top: 20px;
+      padding: 10px;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      border-top: 1px solid var(--panel-border);
+    }
+
+    footer a {
+      color: var(--highlight-yellow);
+      text-decoration: none;
+      margin: 0 12px;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    .legal-modal-content {
+      max-width: 720px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .legal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--panel-border);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+
+    .legal-body {
+      overflow-y: auto;
+      padding-right: 6px;
+      font-size: 0.82rem;
+      line-height: 1.55;
+      color: var(--text-main);
+    }
+
+    .legal-body h4 {
+      font-family: 'Teko', sans-serif;
+      font-size: 1.2rem;
+      color: var(--highlight-yellow);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-top: 14px;
+      margin-bottom: 4px;
+      border-bottom: 1px solid var(--panel-border);
+      padding-bottom: 2px;
+    }
+
+    .legal-body h4:first-child {
+      margin-top: 0;
+    }
+
+    .legal-body p {
+      margin-bottom: 8px;
+    }
+
+    .legal-body ul {
+      margin-left: 18px;
+      margin-bottom: 8px;
+    }
+
+    .legal-body li {
+      margin-bottom: 3px;
+    }
+
+    .legal-body code {
+      background: #090c09;
+      color: var(--highlight-yellow);
+      padding: 1px 4px;
+      border: 1px solid var(--panel-border);
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -640,6 +719,26 @@
       </div>
     </div>
   </div>
+
+  <!-- LEGAL MODAL (IMPRESSUM & DATENSCHUTZ) -->
+  <div id="legal-modal" class="modal">
+    <div class="modal-content legal-modal-content">
+      <div class="legal-header">
+        <h3 id="legal-modal-title">IMPRESSUM</h3>
+        <button id="legal-modal-close-top" class="btn-mil btn-alert" style="padding: 2px 8px; font-size: 0.75rem;">X</button>
+      </div>
+      <div id="legal-modal-body" class="legal-body"></div>
+      <div class="modal-actions" style="justify-content: flex-end;">
+        <button id="legal-modal-close-btn" class="btn-mil">Schließen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER MIT IMPRESSUM & DATENSCHUTZ -->
+  <footer>
+    <a href="#impressum" onclick="openLegalModal('impressum'); return false;">IMPRESSUM</a>
+    <a href="#datenschutz" onclick="openLegalModal('datenschutz'); return false;">DATENSCHUTZ</a>
+  </footer>
 
   <!-- FIREBASE INTEGRATION -->
   <script type="module">
@@ -1477,7 +1576,6 @@
       const lessonTypeSelect = document.getElementById('modal-lesson-type-select');
       const locationSelect = document.getElementById('modal-location-select');
 
-      // Fahrschüler korrekt im Dropdown vorauswählen, wenn der Slot bereits gebucht oder angefragt ist
       if (slotState.status && slotState.status !== "-" && slotState.status !== "frei" && slotState.status !== "Theorieunterricht" && slotState.status !== "Pause" && slotState.status !== "Termin") {
         const cleanName = slotState.status.replace(" (wartet)", "").trim();
         studentSelect.value = cleanName;
@@ -1556,6 +1654,138 @@
       localStorage.removeItem('hq_user_role');
       location.reload();
     });
+
+    const IMPRESSUM_CONTENT = `
+      <h4>Angaben gemäß § 5 DDG</h4>
+      <p>
+        Manuel Schnittjer<br>
+        Zur Kreuzseite 20<br>
+        35088 Battenberg
+      </p>
+      <p>
+        <em>Hinweis zur Tätigkeit:</em> Diese Web-Anwendung dient der persönlichen Terminkoordination und Stundenplanung im Rahmen meiner Tätigkeit als angestellter Fahrlehrer bei der <strong>Fahrschule Netsch</strong>.
+      </p>
+
+      <h4>Kontakt</h4>
+      <p>
+        Telefon: 015565584366<br>
+        E-Mail: fahrlehrer.manuel.schnittjer@gmail.com
+      </p>
+
+      <h4>Berufsbezeichnung und berufsrechtliche Regelungen</h4>
+      <p>
+        <strong>Berufsbezeichnung:</strong> Fahrlehrer (verliehen in der Bundesrepublik Deutschland)<br>
+        <strong>Zuständige Erlaubnis- und Aufsichtsbehörde:</strong><br>
+        Landkreis Marburg-Biedenkopf – Fachbereich Straßenverkehr<br>
+        Im Lichtenholz 60, 35043 Marburg
+      </p>
+      <p>Es gelten folgende berufsrechtliche Regelungen:</p>
+      <ul>
+        <li>Fahrlehrergesetz (FahrlG)</li>
+        <li>Durchführungsverordnung zum Fahrlehrergesetz (DV-FahrlG)</li>
+        <li>Fahrschüler-Ausbildungsordnung (FahrschAusbO)</li>
+      </ul>
+      <p style="font-size: 0.75rem; color: var(--text-dim);">
+        Die genannten Gesetzestexte sind im Internet unter www.gesetze-im-internet.de einsehbar.
+      </p>
+
+      <h4>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h4>
+      <p>
+        Manuel Schnittjer<br>
+        Zur Kreuzseite 20<br>
+        35088 Battenberg
+      </p>
+
+      <h4>Verbraucherstreitbeilegung / Universalschlichtungsstelle</h4>
+      <p>
+        Wir sind nicht bereit oder verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.
+      </p>
+    `;
+
+    const DATENSCHUTZ_CONTENT = `
+      <h4>1. Datenschutz auf einen Blick</h4>
+      <p>
+        Die folgenden Hinweise geben einen einfachen Überblick darüber, was mit Ihren personenbezogenen Daten passiert, wenn Sie diese Web-Anwendung („Fahr mit Manuel – Planer“) nutzen. Personenbezogene Daten sind alle Daten, mit denen Sie persönlich identifiziert werden können.
+      </p>
+      <p>
+        <strong>Verantwortlicher für die Datenverarbeitung:</strong><br>
+        Manuel Schnittjer, Zur Kreuzseite 20, 35088 Battenberg<br>
+        Telefon: 015565584366 | E-Mail: fahrlehrer.manuel.schnittjer@gmail.com
+      </p>
+
+      <h4>2. Hosting über GitHub Pages</h4>
+      <p>
+        Diese Web-Anwendung wird über den Dienst <strong>GitHub Pages</strong> bereitgestellt. Anbieter ist die GitHub Inc., 88 Colin P Kelly Jr St, San Francisco, CA 94107, USA (bzw. für den EWR: GitHub B.V., Prins Bernhardplein 200, 1097 JB Amsterdam, Niederlande).
+      </p>
+      <p>
+        Beim Aufruf der Anwendung erfasst GitHub automatisch sogenannte Server-Logfiles (IP-Adresse, Datum und Uhrzeit des Zugriffs, Name und URL der abgerufenen Datei, verwendeter Browser und Betriebssystem). Die Verarbeitung erfolgt auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO. GitHub ist unter dem EU-US Data Privacy Framework (DPF) zertifiziert.
+      </p>
+
+      <h4>3. Speicherung im Browser (Local Storage)</h4>
+      <p>
+        Diese Anwendung verwendet keine Tracking- oder Werbe-Cookies. Um Ihren Anmeldestatus aufrechtzuerhalten, speichert die Anwendung lokal im Speicher Ihres Browsers (<code>localStorage</code>):
+      </p>
+      <ul>
+        <li><code>hq_current_user</code> (Ihr hinterlegter Name)</li>
+        <li><code>hq_user_role</code> (Ihre Benutzerrolle: Fahrschüler oder Administrator)</li>
+      </ul>
+      <p>
+        Rechtsgrundlage ist § 25 Abs. 2 Nr. 2 TDDDG sowie Art. 6 Abs. 1 lit. b DSGVO. Sie können diese Daten jederzeit über „Abmelden“ oder durch Löschen Ihrer Browserdaten entfernen.
+      </p>
+
+      <h4>4. Datenbank und Terminverwaltung (Google Firebase)</h4>
+      <p>
+        Für Fahrschüler-Zugänge und die Synchronisation des Stundenplans nutzt diese Anwendung <strong>Firebase Realtime Database</strong> (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland). Die Datenbank wird auf Servern innerhalb der Europäischen Union betrieben (<code>europe-west1</code>, Belgien).
+      </p>
+      <p><strong>Verarbeitete Daten:</strong></p>
+      <ul>
+        <li>Vor- und Nachname des Fahrschülers (vom Fahrlehrer angelegt)</li>
+        <li>Selbstgewählte 4-stellige Zugangs-PIN</li>
+        <li>Zeitpunkt der Erstellung des Profils</li>
+        <li>Ausbildungsbezogene Status-Vermerke des Fahrlehrers (GS/AS, GFA, VR, SW, SF, PV)</li>
+        <li>Gebuchte bzw. angefragte Fahrstunden-Zeiten, Fahrt-Typen und gewählte Abholorte</li>
+      </ul>
+      <p>
+        <strong>Zweck und Rechtsgrundlage:</strong> Durchführung der praktischen Fahrausbildung im Rahmen der Ausbildung bei der Fahrschule Netsch sowie Terminvereinbarung und -verwaltung (Art. 6 Abs. 1 lit. b DSGVO). Für andere Fahrschüler sind Ihre personenbezogenen Daten nicht einsehbar; gebuchte Slots erscheinen nur als „belegt“.
+      </p>
+
+      <h4>5. Einbindung von Google Fonts</h4>
+      <p>
+        Diese Seite nutzt <strong>Google Fonts</strong> („Share Tech Mono“ und „Teko“) der Google Ireland Limited. Beim Aufruf lädt Ihr Browser die Schriftarten von Google-Servern; dabei wird Ihre IP-Adresse an Google übermittelt (Art. 6 Abs. 1 lit. f DSGVO).
+      </p>
+
+      <h4>6. Speicherdauer</h4>
+      <p>
+        Ihre Daten in der Datenbank werden gespeichert, solange Ihr Ausbildungsverhältnis besteht. Nach Abschluss oder Beendigung der Fahrausbildung werden Profil und Buchungsdaten durch den Fahrlehrer gelöscht.
+      </p>
+
+      <h4>7. Ihre Rechte als betroffene Person</h4>
+      <p>Sie haben jederzeit das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16 DSGVO), Löschung (Art. 17 DSGVO), Einschränkung der Verarbeitung (Art. 18 DSGVO), Datenübertragbarkeit (Art. 20 DSGVO) und Widerspruch (Art. 21 DSGVO).</p>
+      <p>
+        Zudem steht Ihnen ein Beschwerderecht bei der zuständigen Aufsichtsbehörde zu (Art. 77 DSGVO):<br>
+        Der Hessische Beauftragte für Datenschutz und Informationsfreiheit, Gustav-Stresemann-Ring 1, 65189 Wiesbaden.
+      </p>
+    `;
+
+    window.openLegalModal = (type) => {
+      const titleEl = document.getElementById('legal-modal-title');
+      const bodyEl = document.getElementById('legal-modal-body');
+      if (type === 'datenschutz') {
+        titleEl.innerText = 'DATENSCHUTZERKLÄRUNG';
+        bodyEl.innerHTML = DATENSCHUTZ_CONTENT;
+      } else {
+        titleEl.innerText = 'IMPRESSUM';
+        bodyEl.innerHTML = IMPRESSUM_CONTENT;
+      }
+      document.getElementById('legal-modal').style.display = 'flex';
+    };
+
+    function closeLegalModal() {
+      document.getElementById('legal-modal').style.display = 'none';
+    }
+
+    document.getElementById('legal-modal-close-btn').onclick = closeLegalModal;
+    document.getElementById('legal-modal-close-top').onclick = closeLegalModal;
   </script>
 </body>
 </html>
