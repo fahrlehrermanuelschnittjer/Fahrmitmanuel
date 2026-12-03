@@ -460,9 +460,9 @@
       display: flex; gap: 6px; flex-wrap: wrap; justify-content: space-between; margin-top: 15px;
     }
 
-    /* AVAILABILITY MODAL STYLES */
+    /* AVAILABILITY CHECKBOXES MODAL STYLES (BIBEL-2-SPALTEN-LAYOUT) */
     .avail-modal-content {
-      max-width: 680px;
+      max-width: 780px;
       max-height: 88vh;
       display: flex;
       flex-direction: column;
@@ -488,6 +488,10 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #1f291e;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .avail-day-title {
@@ -498,48 +502,18 @@
       letter-spacing: 1px;
     }
 
-    .avail-windows-list {
+    .avail-day-actions {
       display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-
-    .avail-window-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      background: #101510;
-      padding: 5px 6px;
-      border: 1px solid #232e22;
-    }
-
-    .numpad-time-input {
-      width: 74px;
-      background: #090c09;
-      border: 1px solid var(--panel-border);
-      color: var(--highlight-yellow);
-      font-family: var(--font-mono);
-      font-weight: bold;
-      padding: 5px 6px;
-      font-size: 0.9rem;
-      text-align: center;
-      letter-spacing: 1px;
-    }
-
-    .numpad-time-input:focus {
-      outline: none;
-      border-color: var(--highlight-yellow);
-      background: #050705;
+      gap: 4px;
     }
 
     .mini-dur-btn {
-      background: #090c09;
+      background: #101510;
       border: 1px solid var(--panel-border);
       color: var(--text-main);
       font-family: var(--font-mono);
-      font-size: 0.72rem;
-      padding: 4px 6px;
+      font-size: 0.7rem;
+      padding: 3px 6px;
       cursor: pointer;
     }
 
@@ -548,21 +522,74 @@
       color: var(--highlight-yellow);
     }
 
-    .avail-window-row input[type="text"] {
-      flex: 1;
-      min-width: 110px;
-      background: #090c09;
-      border: 1px solid var(--panel-border);
-      color: var(--text-main);
-      font-family: var(--font-mono);
-      padding: 5px 6px;
-      font-size: 0.8rem;
+    .avail-bible-columns {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      position: relative;
     }
 
-    .avail-empty-hint {
-      font-size: 0.75rem;
+    .avail-bible-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .avail-bible-col:first-child {
+      padding-right: 10px;
+      border-right: 1px solid #232e22;
+    }
+
+    @media (max-width: 560px) {
+      .avail-bible-columns {
+        grid-template-columns: 1fr;
+      }
+      .avail-bible-col:first-child {
+        padding-right: 0;
+        border-right: none;
+        padding-bottom: 6px;
+        border-bottom: 1px solid #232e22;
+      }
+    }
+
+    .avail-slot-check {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: #101510;
+      border: 1px solid #232e22;
+      padding: 4px 8px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      user-select: none;
       color: var(--text-dim);
-      font-style: italic;
+    }
+
+    .avail-slot-check.checked {
+      border-color: #6ba368;
+      background: rgba(77, 102, 69, 0.22);
+      color: var(--text-main);
+    }
+
+    .avail-slot-check input[type="checkbox"] {
+      accent-color: var(--highlight-yellow);
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .avail-slot-tag {
+      margin-left: auto;
+      font-size: 0.68rem;
+      color: var(--highlight-yellow);
+      opacity: 0.85;
+    }
+
+    .avail-empty-note {
+      font-size: 0.76rem;
+      color: var(--text-dim);
+      padding: 4px 2px;
     }
 
     .avail-preview-badge {
@@ -576,11 +603,6 @@
     .avail-preview-badge.match-full {
       border-color: #6ba368;
       color: #8fd18b;
-    }
-
-    .avail-preview-badge.match-partial {
-      border-color: var(--highlight-yellow);
-      color: var(--highlight-yellow);
     }
 
     .avail-preview-badge.match-none {
@@ -814,7 +836,7 @@
       <p id="modal-slot-subtitle" style="font-size: 0.8rem; color: var(--highlight-yellow); margin-bottom: 10px;"></p>
 
       <div class="form-group" id="student-select-group">
-        <label>FAHRSCHÜLER WÄHLEN (NACH VERFÜGBARKEIT SORTIERT)</label>
+        <label>FAHRSCHÜLER WÄHLEN (NACH ZEITRAUM-HAKEN SORTIERT)</label>
         <select id="modal-student-select"></select>
         <div id="modal-student-avail-info" class="avail-preview-badge hidden"></div>
       </div>
@@ -874,20 +896,20 @@
     </div>
   </div>
 
-  <!-- STUDENT AVAILABILITY MODAL (NUR FAHRLEHRER) -->
+  <!-- STUDENT SLOT CHECKBOXES MODAL (NUR FAHRLEHRER) -->
   <div id="availability-modal" class="modal">
     <div class="modal-content avail-modal-content">
       <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid var(--panel-border); padding-bottom: 6px;">
-        <h3 id="avail-modal-title">ZEITFENSTER VERWALTEN</h3>
+        <h3 id="avail-modal-title">ZEITRÄUME VERWALTEN</h3>
         <button id="avail-close-top" class="btn-mil btn-alert" style="padding: 2px 8px; font-size: 0.75rem;">X</button>
       </div>
       <p style="font-size: 0.76rem; color: var(--text-dim); margin-top: 6px;">
-        NUM-Feld: Ziffern tippen (z. B. <code>0800</code> → <code>08:00</code>) – bei 4 Ziffern Wechsel zum Ende. Schnell-Buttons setzen Dauer ab Startzeit.
+        Es erscheinen Zeiträume, bei denen „frei“ oder ein Fahrschüler eingetragen ist. Haken setzen = verfügbar in diesem Zeitraum.
       </p>
       <div id="avail-days-container" class="avail-scroll-area"></div>
       <div class="modal-actions">
         <button id="avail-cancel-btn" class="btn-mil btn-alert">Abbrechen</button>
-        <button id="avail-save-btn" class="btn-mil">Zeiten speichern</button>
+        <button id="avail-save-btn" class="btn-mil">Auswahl speichern</button>
       </div>
     </div>
   </div>
@@ -1084,6 +1106,28 @@
       return student.selbstBuchen !== false;
     }
 
+    function getSlotStatusTag(day, slotId) {
+      const slotState = weekData[`${day}_${slotId}`];
+      const status = slotState && slotState.status ? slotState.status.trim() : "-";
+      if (!status || status === "-") return null;
+      if (status === "frei") return "frei";
+      if (status === "Theorieunterricht" || status === "Pause" || status === "Termin") return null;
+      return status;
+    }
+
+    function isSlotEligibleForPeriodSelection(day, slotId) {
+      return getSlotStatusTag(day, slotId) !== null;
+    }
+
+    function getEligibleSlotsForDay(day) {
+      return getSlotsForDay(day)
+        .map(slot => ({
+          ...slot,
+          statusLabel: getSlotStatusTag(day, slot.id)
+        }))
+        .filter(slot => slot.statusLabel !== null);
+    }
+
     function getSlotsForDay(day) {
       let baseSlots;
       if (customTimeSlots && Array.isArray(customTimeSlots[`ZEITEN_${day}`]) && customTimeSlots[`ZEITEN_${day}`].length > 0) {
@@ -1142,7 +1186,6 @@
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     }
 
-    // Eingabe ohne Countdown: Ziffern tippen, bei 4 Ziffern zu HH:MM formatieren und optional zum nächsten Feld springen
     function attachNumpadTimeInput(inputEl, onChangeTime, nextFocusEl = null) {
       inputEl.addEventListener('focus', () => {
         inputEl.select();
@@ -1186,79 +1229,98 @@
       });
     }
 
-    function parseRangeToMinutes(rangeStr) {
-      if (!rangeStr) return null;
-      const parts = rangeStr.split('-');
-      if (parts.length !== 2) return null;
-      const start = timeToMinutes(parts[0]);
-      const end = timeToMinutes(parts[1]);
-      if (start === null || end === null) return null;
-      return { start, end };
+    function getNormalizedStudentSlotMap(student) {
+      const result = {};
+      DAYS.forEach(day => {
+        result[day] = {};
+      });
+      if (!student) return result;
+
+      const source = student.zeitraeume || student.verfuegbarkeit;
+      if (!source) return result;
+
+      if (!Array.isArray(source)) {
+        DAYS.forEach(day => {
+          const dayObj = source[day];
+          if (dayObj && typeof dayObj === 'object') {
+            for (let i = 1; i <= 14; i++) {
+              const sid = `s${i}`;
+              if (dayObj[sid] === true) {
+                result[day][sid] = true;
+              }
+            }
+          }
+        });
+        return result;
+      }
+
+      DAYS.forEach(day => {
+        const arr = source[day];
+        if (!Array.isArray(arr) || arr.length === 0) return;
+        const daySlots = getSlotsForDay(day);
+        daySlots.forEach(slot => {
+          const parts = slot.time.split('-');
+          if (parts.length !== 2) return;
+          const sMin = timeToMinutes(parts[0]);
+          const eMin = timeToMinutes(parts[1]);
+          if (sMin === null || eMin === null) return;
+          const matched = arr.some(w => {
+            const ws = timeToMinutes(w.start);
+            const we = timeToMinutes(w.end);
+            return ws !== null && we !== null && ws <= sMin && we >= eMin;
+          });
+          if (matched) {
+            result[day][slot.id] = true;
+          }
+        });
+      });
+
+      return result;
     }
 
-    function evaluateStudentAvailability(student, day, slotTimeRange) {
-      const slotRange = parseRangeToMinutes(slotTimeRange);
-      const dayWindows = (student && student.verfuegbarkeit && Array.isArray(student.verfuegbarkeit[day]))
-        ? student.verfuegbarkeit[day]
-        : [];
+    function countCheckedSlotsForStudent(student) {
+      const map = getNormalizedStudentSlotMap(student);
+      let total = 0;
+      DAYS.forEach(day => {
+        Object.entries(map[day] || {}).forEach(([sid, val]) => {
+          if (val === true && isSlotEligibleForPeriodSelection(day, sid)) total++;
+        });
+      });
+      return total;
+    }
 
-      const hasAnyTimesAtAll = student && student.verfuegbarkeit &&
-        DAYS.some(d => Array.isArray(student.verfuegbarkeit[d]) && student.verfuegbarkeit[d].length > 0);
+    function evaluateStudentSlotAvailability(student, day, slotId) {
+      const map = getNormalizedStudentSlotMap(student);
+      const dayMap = map[day] || {};
+      const isChecked = dayMap[slotId] === true;
 
-      if (!slotRange || dayWindows.length === 0) {
+      const eligibleSlotsForDay = getEligibleSlotsForDay(day);
+      const checkedTimesForDay = eligibleSlotsForDay
+        .filter(s => dayMap[s.id] === true)
+        .map(s => s.time);
+
+      const hasAnyChecksAtAll = countCheckedSlotsForStudent(student) > 0;
+
+      if (isChecked) {
         return {
-          status: hasAnyTimesAtAll ? 'none' : 'unknown',
-          rank: hasAnyTimesAtAll ? 3 : 4,
-          matchedWindow: null,
-          allDayWindows: dayWindows
-        };
-      }
-
-      let bestPartial = null;
-
-      for (const win of dayWindows) {
-        const wStart = timeToMinutes(win.start);
-        const wEnd = timeToMinutes(win.end);
-        if (wStart === null || wEnd === null || wEnd <= wStart) continue;
-
-        if (wStart <= slotRange.start && wEnd >= slotRange.end) {
-          return {
-            status: 'full',
-            rank: 1,
-            matchedWindow: win,
-            allDayWindows: dayWindows
-          };
-        }
-
-        const overlapStart = Math.max(wStart, slotRange.start);
-        const overlapEnd = Math.min(wEnd, slotRange.end);
-        if (overlapEnd > overlapStart) {
-          if (!bestPartial) bestPartial = win;
-        }
-      }
-
-      if (bestPartial) {
-        return {
-          status: 'partial',
-          rank: 2,
-          matchedWindow: bestPartial,
-          allDayWindows: dayWindows
+          status: 'full',
+          rank: 1,
+          checkedTimesForDay
         };
       }
 
       return {
-        status: 'none',
-        rank: 3,
-        matchedWindow: null,
-        allDayWindows: dayWindows
+        status: hasAnyChecksAtAll ? 'none' : 'unknown',
+        rank: hasAnyChecksAtAll ? 3 : 4,
+        checkedTimesForDay
       };
     }
 
-    function countAvailableStudentsForSlot(day, slotTimeRange) {
+    function countAvailableStudentsForSlot(day, slotId) {
       let fullCount = 0;
       Object.values(dbUsers).forEach(student => {
         if (!student || !student.name) return;
-        const evalRes = evaluateStudentAvailability(student, day, slotTimeRange);
+        const evalRes = evaluateStudentSlotAvailability(student, day, slotId);
         if (evalRes.status === 'full') fullCount++;
       });
       return fullCount;
@@ -1311,12 +1373,25 @@
       if (!weekData || Object.keys(weekData).length === 0) {
         weekData = DEFAULT_WEEK_SCHEDULE;
       }
-      if (currentUser) renderSchedule();
+      if (currentUser) {
+        renderSchedule();
+        if (userRole === "admin") {
+          renderManageStudentList();
+          if (document.getElementById('availability-modal').style.display === 'flex') {
+            renderAvailabilityEditor();
+          }
+        }
+      }
     });
 
     onValue(ref(db, "wochenstruktur/"), (snapshot) => {
       customTimeSlots = snapshot.val() || {};
-      if (currentUser) renderSchedule();
+      if (currentUser) {
+        renderSchedule();
+        if (document.getElementById('availability-modal').style.display === 'flex') {
+          renderAvailabilityEditor();
+        }
+      }
     });
 
     if (currentUser && userRole) {
@@ -1432,7 +1507,7 @@
           erstellt: new Date().toISOString(),
           selbstBuchen: true,
           info: { GS_AS: false, GFA: false, VR: false, SW: false, SF: false, PV: false },
-          verfuegbarkeit: {}
+          zeitraeume: {}
         })
           .then(() => {
             alert(`Fahrschüler '${name}' in der Datenbank angelegt! Er kann sich jetzt anmelden.`);
@@ -1458,7 +1533,7 @@
       }
     });
 
-    function loadStudentList(day = null, slotTimeRange = null) {
+    function loadStudentList(day = null, slotId = null) {
       const select = document.getElementById('modal-student-select');
       const previousVal = select.value;
       select.innerHTML = "";
@@ -1468,9 +1543,9 @@
       const studentItems = Object.values(dbUsers)
         .filter(student => student && student.name)
         .map(student => {
-          const evalRes = (day && slotTimeRange)
-            ? evaluateStudentAvailability(student, day, slotTimeRange)
-            : { status: 'unknown', rank: 4, matchedWindow: null, allDayWindows: [] };
+          const evalRes = (day && slotId)
+            ? evaluateStudentSlotAvailability(student, day, slotId)
+            : { status: 'unknown', rank: 4, checkedTimesForDay: [] };
           return {
             name: student.name,
             count: bookingCounts[student.name] || 0,
@@ -1492,23 +1567,16 @@
         let prefix = "";
         let suffix = ` [${item.count}x]`;
 
-        if (day && slotTimeRange) {
+        if (day && slotId) {
           if (item.evalRes.status === 'full') {
-            const w = item.evalRes.matchedWindow;
-            const notePart = w.notiz ? ` · ${w.notiz}` : '';
             prefix = "✓ ";
-            suffix = ` (${w.start}-${w.end}${notePart}) [${item.count}x]`;
-          } else if (item.evalRes.status === 'partial') {
-            const w = item.evalRes.matchedWindow;
-            const notePart = w.notiz ? ` · ${w.notiz}` : '';
-            prefix = "! ";
-            suffix = ` (teilw. ${w.start}-${w.end}${notePart}) [${item.count}x]`;
+            suffix = ` (Haken gesetzt) [${item.count}x]`;
           } else if (item.evalRes.status === 'none') {
             prefix = "x ";
-            suffix = ` (keine Zeit) [${item.count}x]`;
+            suffix = ` (kein Haken) [${item.count}x]`;
           } else {
             prefix = "— ";
-            suffix = ` (ohne Zeiten) [${item.count}x]`;
+            suffix = ` (keine Haken) [${item.count}x]`;
           }
         }
 
@@ -1522,15 +1590,15 @@
 
       select.onchange = () => {
         updateModalCheckboxes(select.value);
-        updateModalAvailabilityPreview(select.value, day, slotTimeRange);
+        updateModalAvailabilityPreview(select.value, day, slotId);
       };
     }
 
-    function updateModalAvailabilityPreview(selectedStudentName, day, slotTimeRange) {
+    function updateModalAvailabilityPreview(selectedStudentName, day, slotId) {
       const box = document.getElementById('modal-student-avail-info');
       if (!box) return;
 
-      if (!selectedStudentName || !day || !slotTimeRange) {
+      if (!selectedStudentName || !day || !slotId) {
         box.classList.add('hidden');
         return;
       }
@@ -1542,25 +1610,20 @@
       }
 
       const student = userEntry[1];
-      const evalRes = evaluateStudentAvailability(student, day, slotTimeRange);
+      const evalRes = evaluateStudentSlotAvailability(student, day, slotId);
 
-      box.classList.remove('hidden', 'match-full', 'match-partial', 'match-none');
+      box.classList.remove('hidden', 'match-full', 'match-none');
 
-      const dayListText = evalRes.allDayWindows.length > 0
-        ? evalRes.allDayWindows.map(w => `${w.start}–${w.end}${w.notiz ? ` (${w.notiz})` : ''}`).join(', ')
-        : 'Keine Zeiten für ' + day;
+      const dayListText = evalRes.checkedTimesForDay.length > 0
+        ? evalRes.checkedTimesForDay.join(', ')
+        : 'Keine Haken am ' + day;
 
       if (evalRes.status === 'full') {
         box.classList.add('match-full');
-        box.innerHTML = `<b>Passt komplett!</b> Hinterlegt für ${day}: ${dayListText}`;
-      } else if (evalRes.status === 'partial') {
-        box.classList.add('match-partial');
-        box.innerHTML = `<b>Teilweise Überschneidung:</b> Hinterlegt für ${day}: ${dayListText}`;
-      } else if (evalRes.status === 'none') {
-        box.classList.add('match-none');
-        box.innerHTML = `<b>Keine Zeit in diesem Slot.</b> Hinterlegt für ${day}: ${dayListText}`;
+        box.innerHTML = `<b>Haken gesetzt!</b> Gehakte Zeiträume am ${day}: ${dayListText}`;
       } else {
-        box.innerHTML = `Für <b>${selectedStudentName}</b> wurden noch keine Verfügbarkeitszeiten eingetragen.`;
+        box.classList.add('match-none');
+        box.innerHTML = `<b>Kein Haken für diesen Zeitraum.</b> Gehakte Zeiträume am ${day}: ${dayListText}`;
       }
     }
 
@@ -1577,17 +1640,6 @@
       }).catch((err) => {
         alert("Fehler beim Aktualisieren der Buchungsberechtigung: " + err.message);
       });
-    }
-
-    function countTotalAvailabilityBlocks(student) {
-      if (!student || !student.verfuegbarkeit) return 0;
-      let total = 0;
-      DAYS.forEach(d => {
-        if (Array.isArray(student.verfuegbarkeit[d])) {
-          total += student.verfuegbarkeit[d].length;
-        }
-      });
-      return total;
     }
 
     function renderManageStudentList() {
@@ -1645,10 +1697,10 @@
           : 'Selbstständiges Buchen ist gesperrt (Klicken zum Erlauben)';
         selfBookBtn.onclick = () => toggleStudentSelfBooking(key, allowed);
 
-        const blockCount = countTotalAvailabilityBlocks(student);
+        const checkedCount = countCheckedSlotsForStudent(student);
         const timesBtn = document.createElement('button');
-        timesBtn.className = `btn-mil btn-times ${blockCount > 0 ? 'has-times' : ''}`;
-        timesBtn.textContent = blockCount > 0 ? `Zeiten (${blockCount})` : `Zeiten`;
+        timesBtn.className = `btn-mil btn-times ${checkedCount > 0 ? 'has-times' : ''}`;
+        timesBtn.textContent = checkedCount > 0 ? `Zeiträume (${checkedCount})` : `Zeiträume`;
         timesBtn.onclick = () => openAvailabilityModal(key, student);
 
         const deleteBtn = document.createElement('button');
@@ -1667,24 +1719,54 @@
       });
     }
 
-    // VERFÜGBARKEITS-MODAL LOGIK (MIT NUM-FELD & SCHNELL-DAUER)
+    // ZEITRÄUME-MODAL LOGIK (BIBEL-2-SPALTEN-LAYOUT, "FREI" ODER FAHRSCHÜLER)
     let activeAvailStudentKey = null;
-    let draftAvailability = {};
+    let draftSlotChecks = {};
 
     function openAvailabilityModal(firebaseKey, student) {
       activeAvailStudentKey = firebaseKey;
-      document.getElementById('avail-modal-title').textContent = `ZEITFENSTER // ${student.name}`;
+      document.getElementById('avail-modal-title').textContent = `ZEITRÄUME // ${student.name}`;
 
-      draftAvailability = {};
-      const existing = student.verfuegbarkeit || {};
-      DAYS.forEach(day => {
-        draftAvailability[day] = Array.isArray(existing[day])
-          ? JSON.parse(JSON.stringify(existing[day]))
-          : [];
-      });
+      draftSlotChecks = getNormalizedStudentSlotMap(student);
 
       renderAvailabilityEditor();
       document.getElementById('availability-modal').style.display = 'flex';
+    }
+
+    function setAllDayChecks(day, checkedValue) {
+      if (!draftSlotChecks[day]) draftSlotChecks[day] = {};
+      const eligibleSlots = getEligibleSlotsForDay(day);
+      eligibleSlots.forEach(slot => {
+        draftSlotChecks[day][slot.id] = !!checkedValue;
+      });
+      renderAvailabilityEditor();
+    }
+
+    function createSlotCheckItem(day, slot) {
+      const isChecked = draftSlotChecks[day][slot.id] === true;
+
+      const label = document.createElement('label');
+      label.className = `avail-slot-check ${isChecked ? 'checked' : ''}`;
+
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = isChecked;
+      chk.onchange = (e) => {
+        draftSlotChecks[day][slot.id] = e.target.checked;
+        label.classList.toggle('checked', e.target.checked);
+      };
+
+      const textSpan = document.createElement('span');
+      textSpan.textContent = slot.time;
+
+      const tagSpan = document.createElement('span');
+      tagSpan.className = 'avail-slot-tag';
+      tagSpan.textContent = slot.statusLabel;
+
+      label.appendChild(chk);
+      label.appendChild(textSpan);
+      label.appendChild(tagSpan);
+      return label;
     }
 
     function renderAvailabilityEditor() {
@@ -1692,6 +1774,10 @@
       container.innerHTML = "";
 
       DAYS.forEach(day => {
+        if (!draftSlotChecks[day]) draftSlotChecks[day] = {};
+
+        const eligibleSlots = getEligibleSlotsForDay(day);
+
         const dayBox = document.createElement('div');
         dayBox.className = 'avail-day-box';
 
@@ -1702,127 +1788,61 @@
         title.className = 'avail-day-title';
         title.textContent = day;
 
-        const addBtn = document.createElement('button');
-        addBtn.className = 'btn-mil';
-        addBtn.style.padding = '2px 8px';
-        addBtn.style.fontSize = '0.75rem';
-        addBtn.textContent = '+ Zeitraum';
-        addBtn.onclick = () => {
-          draftAvailability[day].push({ start: "08:00", end: "09:30", notiz: "" });
-          renderAvailabilityEditor();
-        };
+        const actions = document.createElement('div');
+        actions.className = 'avail-day-actions';
+
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'mini-dur-btn';
+        allBtn.textContent = 'Alle Haken';
+        allBtn.disabled = eligibleSlots.length === 0;
+        allBtn.onclick = () => setAllDayChecks(day, true);
+
+        const noneBtn = document.createElement('button');
+        noneBtn.type = 'button';
+        noneBtn.className = 'mini-dur-btn';
+        noneBtn.textContent = 'Keine Haken';
+        noneBtn.disabled = eligibleSlots.length === 0;
+        noneBtn.onclick = () => setAllDayChecks(day, false);
+
+        actions.appendChild(allBtn);
+        actions.appendChild(noneBtn);
 
         dayHeader.appendChild(title);
-        dayHeader.appendChild(addBtn);
+        dayHeader.appendChild(actions);
         dayBox.appendChild(dayHeader);
 
-        const list = document.createElement('div');
-        list.className = 'avail-windows-list';
-
-        const windows = draftAvailability[day];
-        if (windows.length === 0) {
-          const empty = document.createElement('div');
-          empty.className = 'avail-empty-hint';
-          empty.textContent = 'Keine Zeiten hinterlegt';
-          list.appendChild(empty);
+        if (eligibleSlots.length === 0) {
+          const emptyNote = document.createElement('div');
+          emptyNote.className = 'avail-empty-note';
+          emptyNote.textContent = 'Keine Zeiträume mit „frei“ oder Fahrschüler eingetragen.';
+          dayBox.appendChild(emptyNote);
         } else {
-          windows.forEach((win, idx) => {
-            const row = document.createElement('div');
-            row.className = 'avail-window-row';
+          const columnsWrapper = document.createElement('div');
+          columnsWrapper.className = 'avail-bible-columns';
 
-            const startInput = document.createElement('input');
-            startInput.type = 'text';
-            startInput.maxLength = 5;
-            startInput.inputMode = 'numeric';
-            startInput.className = 'numpad-time-input';
-            startInput.value = win.start || "08:00";
-            startInput.placeholder = "08:00";
-            startInput.title = "NUM-Feld: Ziffern tippen (z. B. 0800)";
+          const leftCol = document.createElement('div');
+          leftCol.className = 'avail-bible-col';
 
-            const endInput = document.createElement('input');
-            endInput.type = 'text';
-            endInput.maxLength = 5;
-            endInput.inputMode = 'numeric';
-            endInput.className = 'numpad-time-input';
-            endInput.value = win.end || "09:30";
-            endInput.placeholder = "09:30";
-            endInput.title = "NUM-Feld: Ziffern tippen (z. B. 0930)";
+          const rightCol = document.createElement('div');
+          rightCol.className = 'avail-bible-col';
 
-            attachNumpadTimeInput(
-              startInput,
-              (val) => { draftAvailability[day][idx].start = val; },
-              endInput
-            );
+          const splitIndex = Math.ceil(eligibleSlots.length / 2);
 
-            attachNumpadTimeInput(
-              endInput,
-              (val) => { draftAvailability[day][idx].end = val; },
-              null
-            );
-
-            const sep = document.createElement('span');
-            sep.textContent = 'bis';
-            sep.style.fontSize = '0.78rem';
-            sep.style.color = 'var(--text-dim)';
-
-            const noteInput = document.createElement('input');
-            noteInput.type = 'text';
-            noteInput.placeholder = 'Notiz (z. B. Freistunde, Schule)';
-            noteInput.value = win.notiz || "";
-            noteInput.oninput = (e) => { draftAvailability[day][idx].notiz = e.target.value; };
-
-            const applyDur = (mins) => {
-              const sMins = timeToMinutes(startInput.value);
-              if (sMins === null) return;
-              const endStr = minutesToHHMM(sMins + mins);
-              draftAvailability[day][idx].start = minutesToHHMM(sMins);
-              draftAvailability[day][idx].end = endStr;
-              startInput.value = minutesToHHMM(sMins);
-              endInput.value = endStr;
-            };
-
-            const dur45 = document.createElement('button');
-            dur45.type = 'button';
-            dur45.className = 'mini-dur-btn';
-            dur45.textContent = '+45m';
-            dur45.onclick = () => applyDur(45);
-
-            const dur60 = document.createElement('button');
-            dur60.type = 'button';
-            dur60.className = 'mini-dur-btn';
-            dur60.textContent = '+60m';
-            dur60.onclick = () => applyDur(60);
-
-            const dur90 = document.createElement('button');
-            dur90.type = 'button';
-            dur90.className = 'mini-dur-btn';
-            dur90.textContent = '+90m';
-            dur90.onclick = () => applyDur(90);
-
-            const delBtn = document.createElement('button');
-            delBtn.type = 'button';
-            delBtn.className = 'btn-mil btn-alert';
-            delBtn.style.padding = '2px 7px';
-            delBtn.style.fontSize = '0.72rem';
-            delBtn.textContent = 'X';
-            delBtn.onclick = () => {
-              draftAvailability[day].splice(idx, 1);
-              renderAvailabilityEditor();
-            };
-
-            row.appendChild(startInput);
-            row.appendChild(sep);
-            row.appendChild(endInput);
-            row.appendChild(dur45);
-            row.appendChild(dur60);
-            row.appendChild(dur90);
-            row.appendChild(noteInput);
-            row.appendChild(delBtn);
-            list.appendChild(row);
+          eligibleSlots.forEach((slot, idx) => {
+            const itemEl = createSlotCheckItem(day, slot);
+            if (idx < splitIndex) {
+              leftCol.appendChild(itemEl);
+            } else {
+              rightCol.appendChild(itemEl);
+            }
           });
+
+          columnsWrapper.appendChild(leftCol);
+          columnsWrapper.appendChild(rightCol);
+          dayBox.appendChild(columnsWrapper);
         }
 
-        dayBox.appendChild(list);
         container.appendChild(dayBox);
       });
     }
@@ -1831,50 +1851,34 @@
       if (!activeAvailStudentKey) return;
 
       const cleaned = {};
-      let droppedInvalidCount = 0;
-      let savedBlocksCount = 0;
+      let savedChecksCount = 0;
 
       DAYS.forEach(day => {
-        const rawList = draftAvailability[day] || [];
-        const valid = [];
-
-        rawList.forEach(w => {
-          const sMin = timeToMinutes(w.start);
-          const eMin = timeToMinutes(w.end);
-          if (w.start && w.end && sMin !== null && eMin !== null && eMin > sMin) {
-            valid.push({
-              start: minutesToHHMM(sMin),
-              end: minutesToHHMM(eMin),
-              notiz: (w.notiz || "").trim()
-            });
-          } else {
-            droppedInvalidCount++;
-          }
+        cleaned[day] = {};
+        const daySlots = getSlotsForDay(day);
+        daySlots.forEach(slot => {
+          const val = !!(draftSlotChecks[day] && draftSlotChecks[day][slot.id] === true);
+          cleaned[day][slot.id] = val;
+          if (val && isSlotEligibleForPeriodSelection(day, slot.id)) savedChecksCount++;
         });
-
-        valid.sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
-        cleaned[day] = valid;
-        savedBlocksCount += valid.length;
       });
 
-      if (droppedInvalidCount > 0) {
-        alert(`Hinweis: ${droppedInvalidCount} Zeitraum/Zeiträume wurden nicht gespeichert, weil die Endzeit nicht nach der Startzeit lag.`);
-      }
-
       update(ref(db, `schueler/${activeAvailStudentKey}`), {
-        verfuegbarkeit: cleaned
+        zeitraeume: cleaned,
+        verfuegbarkeit: null
       })
         .then(() => {
           if (dbUsers[activeAvailStudentKey]) {
-            dbUsers[activeAvailStudentKey].verfuegbarkeit = cleaned;
+            dbUsers[activeAvailStudentKey].zeitraeume = cleaned;
+            delete dbUsers[activeAvailStudentKey].verfuegbarkeit;
           }
           renderManageStudentList();
           renderSchedule();
           document.getElementById('availability-modal').style.display = 'none';
-          alert(`Zeiten gespeichert (${savedBlocksCount} Zeitraum/Zeiträume aktiv).`);
+          alert(`Zeiträume gespeichert (${savedChecksCount} Haken gesetzt).`);
         })
         .catch((err) => {
-          console.error("Fehler beim Speichern der Zeiten:", err);
+          console.error("Fehler beim Speichern der Zeiträume:", err);
           alert("Fehler beim Speichern in Firebase: " + err.message);
         });
     };
@@ -2017,7 +2021,7 @@
 
         let availHintHtml = "";
         if (userRole === "admin" && isFrei) {
-          const availCount = countAvailableStudentsForSlot(activeDay, slot.time);
+          const availCount = countAvailableStudentsForSlot(activeDay, slot.id);
           availHintHtml = `<span class="slot-avail-hint">(${availCount} verfügbar)</span>`;
         }
 
@@ -2251,7 +2255,7 @@
       document.getElementById('modal-reset-btn').classList.remove('hidden');
       document.getElementById('modal-free-btn').classList.remove('hidden');
 
-      loadStudentList(day, slotTimeRange);
+      loadStudentList(day, slotId);
 
       const slotState = weekData[currentTargetSlot] || {};
       const studentSelect = document.getElementById('modal-student-select');
@@ -2265,7 +2269,7 @@
       }
 
       updateModalCheckboxes(studentSelect.value);
-      updateModalAvailabilityPreview(studentSelect.value, day, slotTimeRange);
+      updateModalAvailabilityPreview(studentSelect.value, day, slotId);
 
       lessonTypeSelect.value = slotState.type ? slotState.type.trim() : "Übungsfahrt";
       locationSelect.value = slotState.location || "-";
@@ -2443,16 +2447,16 @@
         <li>Selbstgewählte 4-stellige Zugangs-PIN</li>
         <li>Zeitpunkt der Erstellung des Profils</li>
         <li>Ausbildungsbezogene Status-Vermerke des Fahrlehrers (GS/AS, GFA, VR, SW, SF, PV) sowie die Freigabe zur selbstständigen Terminanfrage</li>
-        <li>Vom Fahrlehrer nach Rücksprache eingetragene allgemeine Verfügbarkeits-Zeitfenster pro Wochentag (inkl. optionaler organisatorischer Notizen wie z.&nbsp;B. Freistunden oder Schichtzeiten)</li>
+        <li>Vom Fahrlehrer nach Rücksprache gesetzte Auswahl-Haken für eingetragene Wochentags-Zeiträume</li>
         <li>Gebuchte bzw. angefragte Fahrstunden-Zeiten, Fahrt-Typen, Notizen und gewählte Abholorte</li>
       </ul>
       <p>
-        <strong>Zweck und Rechtsgrundlage:</strong> Durchführung der praktischen Fahrausbildung im Rahmen der Ausbildung bei der Fahrschule Netsch sowie effiziente Terminvereinbarung und -koordination auf Grundlage Ihrer mitgeteilten zeitlichen Verfügbarkeit (Art. 6 Abs. 1 lit. b DSGVO). Weder Ihre hinterlegten Verfügbarkeitszeiten noch Ihre Status-Vermerke oder Buchungsdaten sind für andere Fahrschüler einsehbar; gebuchte Slots erscheinen für andere Nutzer ausschließlich neutral als „belegt“.
+        <strong>Zweck und Rechtsgrundlage:</strong> Durchführung der praktischen Fahrausbildung im Rahmen der Ausbildung bei der Fahrschule Netsch sowie effiziente Terminvereinbarung und -koordination auf Grundlage Ihrer mitgeteilten zeitlichen Verfügbarkeit (Art. 6 Abs. 1 lit. b DSGVO). Weder Ihre hinterlegten Zeitraum-Haken noch Ihre Status-Vermerke oder Buchungsdaten sind für andere Fahrschüler einsehbar; gebuchte Slots erscheinen für andere Nutzer ausschließlich neutral als „belegt“.
       </p>
 
       <h4>5. Speicherdauer</h4>
       <p>
-        Ihre Daten in der Datenbank (einschließlich der hinterlegten Verfügbarkeits-Zeitfenster und Notizen) werden gespeichert, solange Ihr Ausbildungsverhältnis besteht. Bei Änderungen Ihrer Stundenpläne oder Arbeitszeiten werden die Einträge aktualisiert; nach Abschluss oder Beendigung der Fahrausbildung werden Ihr Profil sowie sämtliche zugehörigen Planungsdaten durch den Fahrlehrer gelöscht.
+        Ihre Daten in der Datenbank (einschließlich der hinterlegten Zeitraum-Haken) werden gespeichert, solange Ihr Ausbildungsverhältnis besteht. Bei Änderungen Ihrer Stundenpläne oder Arbeitszeiten werden die Einträge aktualisiert; nach Abschluss oder Beendigung der Fahrausbildung werden Ihr Profil sowie sämtliche zugehörigen Planungsdaten durch den Fahrlehrer gelöscht.
       </p>
 
       <h4>6. Ihre Rechte als betroffene Person</h4>
