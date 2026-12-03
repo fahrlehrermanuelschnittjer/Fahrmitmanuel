@@ -839,7 +839,7 @@
         <button id="avail-close-top" class="btn-mil btn-alert" style="padding: 2px 8px; font-size: 0.75rem;">X</button>
       </div>
       <p style="font-size: 0.76rem; color: var(--text-dim); margin-top: 6px;">
-        Trage hier pro Wochentag alle Zeitfenster ein, an denen der Fahrschüler fahren kann (Endzeit muss nach Startzeit liegen).
+        Trage hier pro Wochentag alle Zeitfenster ein, an denen der Fahrschüler fahren kann (inkl. Freistunden).
       </p>
       <div id="avail-days-container" class="avail-scroll-area"></div>
       <div class="modal-actions">
@@ -1588,7 +1588,6 @@
             const startInput = document.createElement('input');
             startInput.type = 'time';
             startInput.value = win.start || "14:00";
-            startInput.oninput = (e) => { draftAvailability[day][idx].start = e.target.value; };
             startInput.onchange = (e) => { draftAvailability[day][idx].start = e.target.value; };
 
             const sep = document.createElement('span');
@@ -1599,7 +1598,6 @@
             const endInput = document.createElement('input');
             endInput.type = 'time';
             endInput.value = win.end || "20:00";
-            endInput.oninput = (e) => { draftAvailability[day][idx].end = e.target.value; };
             endInput.onchange = (e) => { draftAvailability[day][idx].end = e.target.value; };
 
             const noteInput = document.createElement('input');
@@ -1636,51 +1634,26 @@
       if (!activeAvailStudentKey) return;
 
       const cleaned = {};
-      let droppedInvalidCount = 0;
-      let savedBlocksCount = 0;
-
       DAYS.forEach(day => {
-        const rawList = draftAvailability[day] || [];
-        const valid = [];
-
-        rawList.forEach(w => {
-          const sMin = timeToMinutes(w.start);
-          const eMin = timeToMinutes(w.end);
-          if (w.start && w.end && sMin !== null && eMin !== null && eMin > sMin) {
-            valid.push({
-              start: w.start,
-              end: w.end,
-              notiz: (w.notiz || "").trim()
-            });
-          } else {
-            droppedInvalidCount++;
-          }
-        });
-
-        valid.sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
+        const valid = (draftAvailability[day] || [])
+          .filter(w => w.start && w.end && timeToMinutes(w.end) > timeToMinutes(w.start))
+          .map(w => ({
+            start: w.start,
+            end: w.end,
+            notiz: (w.notiz || "").trim()
+          }))
+          .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
         cleaned[day] = valid;
-        savedBlocksCount += valid.length;
       });
-
-      if (droppedInvalidCount > 0) {
-        alert(`Hinweis: ${droppedInvalidCount} Zeitraum/Zeiträume wurden nicht gespeichert, weil die Endzeit nicht nach der Startzeit lag.`);
-      }
 
       update(ref(db, `schueler/${activeAvailStudentKey}`), {
         verfuegbarkeit: cleaned
       })
         .then(() => {
-          if (dbUsers[activeAvailStudentKey]) {
-            dbUsers[activeAvailStudentKey].verfuegbarkeit = cleaned;
-          }
-          renderManageStudentList();
-          renderSchedule();
           document.getElementById('availability-modal').style.display = 'none';
-          alert(`Zeiten gespeichert (${savedBlocksCount} Zeitraum/Zeiträume aktiv).`);
         })
         .catch((err) => {
-          console.error("Fehler beim Speichern der Zeiten:", err);
-          alert("Fehler beim Speichern in Firebase: " + err.message);
+          alert("Fehler beim Speichern der Zeiten: " + err.message);
         });
     };
 
