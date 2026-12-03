@@ -417,6 +417,34 @@
       color: var(--highlight-yellow);
     }
 
+    .btn-selfbook {
+      padding: 2px 7px;
+      font-size: 0.72rem;
+      white-space: nowrap;
+    }
+
+    .btn-selfbook.allowed {
+      background: rgba(77, 102, 69, 0.35);
+      border-color: #6ba368;
+      color: #8fd18b;
+    }
+
+    .btn-selfbook.allowed:hover {
+      background: #6ba368;
+      color: #000;
+    }
+
+    .btn-selfbook.blocked {
+      background: rgba(255, 51, 51, 0.15);
+      border-color: var(--alert-red);
+      color: #ff7a7a;
+    }
+
+    .btn-selfbook.blocked:hover {
+      background: var(--alert-red);
+      color: #fff;
+    }
+
     /* MODAL */
     .modal {
       display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
@@ -839,7 +867,7 @@
         <button id="avail-close-top" class="btn-mil btn-alert" style="padding: 2px 8px; font-size: 0.75rem;">X</button>
       </div>
       <p style="font-size: 0.76rem; color: var(--text-dim); margin-top: 6px;">
-        Trage hier pro Wochentag alle Zeitfenster ein, an denen der Fahrschüler fahren kann (inkl. Freistunden).
+        Trage hier pro Wochentag alle Zeitfenster ein, an denen der Fahrschüler fahren kann (Endzeit muss nach Startzeit liegen).
       </p>
       <div id="avail-days-container" class="avail-scroll-area"></div>
       <div class="modal-actions">
@@ -1036,6 +1064,11 @@
     let weekData = {};
     let customTimeSlots = {};
 
+    function isSelfBookingAllowed(student) {
+      if (!student) return false;
+      return student.selbstBuchen !== false;
+    }
+
     function getSlotsForDay(day) {
       let baseSlots;
       if (customTimeSlots && Array.isArray(customTimeSlots[`ZEITEN_${day}`]) && customTimeSlots[`ZEITEN_${day}`].length > 0) {
@@ -1177,6 +1210,10 @@
       if (userRole === "admin") {
         loadStudentList();
         renderManageStudentList();
+        const selectEl = document.getElementById('modal-student-select');
+        if (selectEl && document.getElementById('booking-modal').style.display === 'flex') {
+          updateModalCheckboxes(selectEl.value);
+        }
         if (currentUser) renderSchedule();
       }
     });
@@ -1305,6 +1342,7 @@
           name: name,
           pin: null,
           erstellt: new Date().toISOString(),
+          selbstBuchen: true,
           info: { GS_AS: false, GFA: false, VR: false, SW: false, SF: false, PV: false },
           verfuegbarkeit: {}
         })
@@ -1444,6 +1482,15 @@
       });
     }
 
+    function toggleStudentSelfBooking(firebaseKey, currentAllowed) {
+      const nextValue = !currentAllowed;
+      update(ref(db, `schueler/${firebaseKey}`), {
+        selbstBuchen: nextValue
+      }).catch((err) => {
+        alert("Fehler beim Aktualisieren der Buchungsberechtigung: " + err.message);
+      });
+    }
+
     function countTotalAvailabilityBlocks(student) {
       if (!student || !student.verfuegbarkeit) return 0;
       let total = 0;
@@ -1501,6 +1548,15 @@
           checkboxGroup.appendChild(label);
         });
 
+        const allowed = isSelfBookingAllowed(student);
+        const selfBookBtn = document.createElement('button');
+        selfBookBtn.className = `btn-mil btn-selfbook ${allowed ? 'allowed' : 'blocked'}`;
+        selfBookBtn.textContent = allowed ? 'Buchen: EIN' : 'Buchen: AUS';
+        selfBookBtn.title = allowed
+          ? 'Selbstständiges Buchen ist erlaubt (Klicken zum Sperren)'
+          : 'Selbstständiges Buchen ist gesperrt (Klicken zum Erlauben)';
+        selfBookBtn.onclick = () => toggleStudentSelfBooking(key, allowed);
+
         const blockCount = countTotalAvailabilityBlocks(student);
         const timesBtn = document.createElement('button');
         timesBtn.className = `btn-mil btn-times ${blockCount > 0 ? 'has-times' : ''}`;
@@ -1516,6 +1572,7 @@
 
         item.appendChild(nameSpan);
         item.appendChild(checkboxGroup);
+        item.appendChild(selfBookBtn);
         item.appendChild(timesBtn);
         item.appendChild(deleteBtn);
         manageContainer.appendChild(item);
@@ -1588,6 +1645,7 @@
             const startInput = document.createElement('input');
             startInput.type = 'time';
             startInput.value = win.start || "14:00";
+            startInput.oninput = (e) => { draftAvailability[day][idx].start = e.target.value; };
             startInput.onchange = (e) => { draftAvailability[day][idx].start = e.target.value; };
 
             const sep = document.createElement('span');
@@ -1598,6 +1656,7 @@
             const endInput = document.createElement('input');
             endInput.type = 'time';
             endInput.value = win.end || "20:00";
+            endInput.oninput = (e) => { draftAvailability[day][idx].end = e.target.value; };
             endInput.onchange = (e) => { draftAvailability[day][idx].end = e.target.value; };
 
             const noteInput = document.createElement('input');
@@ -1634,26 +1693,51 @@
       if (!activeAvailStudentKey) return;
 
       const cleaned = {};
+      let droppedInvalidCount = 0;
+      let savedBlocksCount = 0;
+
       DAYS.forEach(day => {
-        const valid = (draftAvailability[day] || [])
-          .filter(w => w.start && w.end && timeToMinutes(w.end) > timeToMinutes(w.start))
-          .map(w => ({
-            start: w.start,
-            end: w.end,
-            notiz: (w.notiz || "").trim()
-          }))
-          .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
+        const rawList = draftAvailability[day] || [];
+        const valid = [];
+
+        rawList.forEach(w => {
+          const sMin = timeToMinutes(w.start);
+          const eMin = timeToMinutes(w.end);
+          if (w.start && w.end && sMin !== null && eMin !== null && eMin > sMin) {
+            valid.push({
+              start: w.start,
+              end: w.end,
+              notiz: (w.notiz || "").trim()
+            });
+          } else {
+            droppedInvalidCount++;
+          }
+        });
+
+        valid.sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
         cleaned[day] = valid;
+        savedBlocksCount += valid.length;
       });
+
+      if (droppedInvalidCount > 0) {
+        alert(`Hinweis: ${droppedInvalidCount} Zeitraum/Zeiträume wurden nicht gespeichert, weil die Endzeit nicht nach der Startzeit lag.`);
+      }
 
       update(ref(db, `schueler/${activeAvailStudentKey}`), {
         verfuegbarkeit: cleaned
       })
         .then(() => {
+          if (dbUsers[activeAvailStudentKey]) {
+            dbUsers[activeAvailStudentKey].verfuegbarkeit = cleaned;
+          }
+          renderManageStudentList();
+          renderSchedule();
           document.getElementById('availability-modal').style.display = 'none';
+          alert(`Zeiten gespeichert (${savedBlocksCount} Zeitraum/Zeiträume aktiv).`);
         })
         .catch((err) => {
-          alert("Fehler beim Speichern der Zeiten: " + err.message);
+          console.error("Fehler beim Speichern der Zeiten:", err);
+          alert("Fehler beim Speichern in Firebase: " + err.message);
         });
     };
 
@@ -1688,6 +1772,14 @@
         label.appendChild(document.createTextNode(` ${INFO_LABELS[infoKey]}`));
         container.appendChild(label);
       });
+
+      const allowed = isSelfBookingAllowed(studentData);
+      const selfBookBtn = document.createElement('button');
+      selfBookBtn.type = 'button';
+      selfBookBtn.className = `btn-mil btn-selfbook ${allowed ? 'allowed' : 'blocked'}`;
+      selfBookBtn.textContent = allowed ? 'Selbst buchen: EIN' : 'Selbst buchen: AUS';
+      selfBookBtn.onclick = () => toggleStudentSelfBooking(firebaseKey, allowed);
+      container.appendChild(selfBookBtn);
     }
 
     function removeStudent(firebaseKey, studentName) {
@@ -1968,6 +2060,13 @@
       if (userRole === "admin") {
         openBookingModal(day, slotId, slotTimeRange);
       } else {
+        const studentEntry = Object.values(dbUsers).find(
+          s => s && s.name && s.name.toLowerCase() === (currentUser || "").toLowerCase()
+        );
+        if (studentEntry && !isSelfBookingAllowed(studentEntry)) {
+          alert("Das selbstständige Buchen von Fahrstunden ist für dein Konto deaktiviert. Bitte wende dich für Termine direkt an deinen Fahrlehrer.");
+          return;
+        }
         if (currentStatus === "frei") {
           openStudentRequestModal(day, slotId, slotTimeRange);
         } else {
@@ -2066,6 +2165,14 @@
         }
         updateSlot(currentTargetSlot, { status: studentName, location: location, type: lessonType, note: note });
       } else {
+        const studentEntry = Object.values(dbUsers).find(
+          s => s && s.name && s.name.toLowerCase() === (currentUser || "").toLowerCase()
+        );
+        if (studentEntry && !isSelfBookingAllowed(studentEntry)) {
+          alert("Das selbstständige Buchen von Fahrstunden ist für dein Konto deaktiviert.");
+          document.getElementById('booking-modal').style.display = 'none';
+          return;
+        }
         updateSlot(currentTargetSlot, { status: `${currentUser} (wartet)`, location: location });
       }
 
@@ -2198,7 +2305,7 @@
         <li>Vor- und Nachname des Fahrschülers (vom Fahrlehrer angelegt)</li>
         <li>Selbstgewählte 4-stellige Zugangs-PIN</li>
         <li>Zeitpunkt der Erstellung des Profils</li>
-        <li>Ausbildungsbezogene Status-Vermerke des Fahrlehrers (GS/AS, GFA, VR, SW, SF, PV)</li>
+        <li>Ausbildungsbezogene Status-Vermerke des Fahrlehrers (GS/AS, GFA, VR, SW, SF, PV) sowie die Freigabe zur selbstständigen Terminanfrage</li>
         <li>Vom Fahrlehrer nach Rücksprache eingetragene allgemeine Verfügbarkeits-Zeitfenster pro Wochentag (inkl. optionaler organisatorischer Notizen wie z.&nbsp;B. Freistunden oder Schichtzeiten)</li>
         <li>Gebuchte bzw. angefragte Fahrstunden-Zeiten, Fahrt-Typen, Notizen und gewählte Abholorte</li>
       </ul>
