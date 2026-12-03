@@ -2000,7 +2000,7 @@
 
       const bookedColor = bookedMinutes > 495 ? "var(--alert-red)" : "#6ba368";
 
-      let headerHtml = `<span>Frei: <b style="color:var(--color-frei)">${freeMinutes}m</b></span><span>Stundenplan // ${activeDay} (${daySlots.length} Zeilen)</span><span>Gebucht: <b style="color:${bookedColor}">${bookedMinutes}m</b></span>`;
+      let headerHtml = `<span>Frei: <b style="color:var(--color-frei)">${freeMinutes}m</b></span><span>Stundenplan // ${activeDay}</span><span>Gebucht: <b style="color:${bookedColor}">${bookedMinutes}m</b></span>`;
 
       let html = `<div class="day-header">${headerHtml}</div><div class="slots-grid">`;
 
