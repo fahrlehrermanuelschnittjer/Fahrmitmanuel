@@ -800,6 +800,7 @@
       <div class="form-group">
         <label>ABHOLORT WÄHLEN</label>
         <select id="modal-location-select">
+          <option value="-">-</option>
           <option value="Biedenkopf, Fahrschule">Biedenkopf, Fahrschule</option>
           <option value="Biedenkopf, Bahnhof">Biedenkopf, Bahnhof</option>
           <option value="Biedenkopf, Wissenscampus">Biedenkopf, Wissenscampus</option>
@@ -1020,7 +1021,7 @@
       const sched = {};
       DAYS.forEach(day => {
         for (let i = 1; i <= 14; i++) {
-          sched[`${day}_s${i}`] = { status: "-", type: "Übungsfahrt", location: "", note: "" };
+          sched[`${day}_s${i}`] = { status: "-", type: "Übungsfahrt", location: "-", note: "" };
         }
       });
       return sched;
@@ -1730,7 +1731,7 @@
 
       daySlots.forEach(slot => {
         const slotKey = `${activeDay}_${slot.id}`;
-        const slotState = weekData[slotKey] || { status: "-", type: "Übungsfahrt", location: "", note: "" };
+        const slotState = weekData[slotKey] || { status: "-", type: "Übungsfahrt", location: "-", note: "" };
 
         if (slotState.status === "frei") freeMinutes += slot.duration;
         if (slotState.status !== "-" && slotState.status !== "frei" && !slotState.status.includes("(wartet)") && slotState.status !== "Theorieunterricht" && slotState.status !== "Pause" && slotState.status !== "Termin") {
@@ -1746,7 +1747,7 @@
 
       daySlots.forEach(slot => {
         const slotKey = `${activeDay}_${slot.id}`;
-        const slotState = weekData[slotKey] || { status: "-", type: "Übungsfahrt", location: "", note: "" };
+        const slotState = weekData[slotKey] || { status: "-", type: "Übungsfahrt", location: "-", note: "" };
 
         let displayStatus = slotState.status;
         let isOwnBooking = false;
@@ -1793,6 +1794,7 @@
         const rawType = slotState.type ? slotState.type.trim() : "Übungsfahrt";
         const showType = slotState.status !== "-" && slotState.status !== "Theorieunterricht" && slotState.status !== "Pause" && slotState.status !== "Termin";
         const noteText = (slotState.note || "").trim();
+        const locationText = (slotState.location && slotState.location !== "-") ? slotState.location : "";
 
         html += `
           <div class="slot-card">
@@ -1809,7 +1811,7 @@
                 <span>${displayStatus}</span>
                 ${availHintHtml}
               </div>
-              ${(userRole === "admin" || isOwnBooking) && slotState.location ? `<div style="font-size:0.7rem; color:var(--highlight-yellow); text-align:center; margin-top:1px;">${slotState.location}</div>` : ''}
+              ${(userRole === "admin" || isOwnBooking) && locationText ? `<div style="font-size:0.7rem; color:var(--highlight-yellow); text-align:center; margin-top:1px;">${locationText}</div>` : ''}
             </div>
 
             <div class="slot-right">
@@ -1994,7 +1996,7 @@
     };
 
     function updateSlot(slotKey, data) {
-      const updated = { ...(weekData[slotKey] || { type: "Übungsfahrt", note: "" }), ...data };
+      const updated = { ...(weekData[slotKey] || { type: "Übungsfahrt", location: "-", note: "" }), ...data };
       set(ref(db, `wochenplan/${slotKey}`), updated);
     }
 
@@ -2030,7 +2032,7 @@
       updateModalAvailabilityPreview(studentSelect.value, day, slotTimeRange);
 
       lessonTypeSelect.value = slotState.type ? slotState.type.trim() : "Übungsfahrt";
-      if (slotState.location) locationSelect.value = slotState.location;
+      locationSelect.value = slotState.location || "-";
       noteInput.value = slotState.note || "";
 
       document.getElementById('booking-modal').style.display = 'flex';
@@ -2072,30 +2074,30 @@
 
     document.getElementById('modal-termin-btn').onclick = () => {
       const note = document.getElementById('modal-note-input').value.trim();
-      updateSlot(currentTargetSlot, { status: "Termin", location: "", type: "Termin", note: note });
+      updateSlot(currentTargetSlot, { status: "Termin", location: "-", type: "Termin", note: note });
       document.getElementById('booking-modal').style.display = 'none';
     };
 
     document.getElementById('modal-theorie-btn').onclick = () => {
       const note = document.getElementById('modal-note-input').value.trim();
-      updateSlot(currentTargetSlot, { status: "Theorieunterricht", location: "", type: "Übungsfahrt", note: note });
+      updateSlot(currentTargetSlot, { status: "Theorieunterricht", location: "-", type: "Übungsfahrt", note: note });
       document.getElementById('booking-modal').style.display = 'none';
     };
 
     document.getElementById('modal-pause-btn').onclick = () => {
       const note = document.getElementById('modal-note-input').value.trim();
-      updateSlot(currentTargetSlot, { status: "Pause", location: "", type: "Übungsfahrt", note: note });
+      updateSlot(currentTargetSlot, { status: "Pause", location: "-", type: "Übungsfahrt", note: note });
       document.getElementById('booking-modal').style.display = 'none';
     };
 
     document.getElementById('modal-reset-btn').onclick = () => {
-      updateSlot(currentTargetSlot, { status: "-", location: "", type: "Übungsfahrt", note: "" });
+      updateSlot(currentTargetSlot, { status: "-", location: "-", type: "Übungsfahrt", note: "" });
       document.getElementById('booking-modal').style.display = 'none';
     };
 
     document.getElementById('modal-free-btn').onclick = () => {
       const note = document.getElementById('modal-note-input').value.trim();
-      updateSlot(currentTargetSlot, { status: "frei", location: "", type: "Übungsfahrt", note: note });
+      updateSlot(currentTargetSlot, { status: "frei", location: "-", type: "Übungsfahrt", note: note });
       document.getElementById('booking-modal').style.display = 'none';
     };
 
