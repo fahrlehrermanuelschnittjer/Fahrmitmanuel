@@ -462,7 +462,7 @@
 
     /* AVAILABILITY MODAL STYLES */
     .avail-modal-content {
-      max-width: 640px;
+      max-width: 680px;
       max-height: 88vh;
       display: flex;
       flex-direction: column;
@@ -510,27 +510,52 @@
       gap: 6px;
       flex-wrap: wrap;
       background: #101510;
-      padding: 4px 6px;
+      padding: 5px 6px;
       border: 1px solid #232e22;
     }
 
-    .avail-window-row input[type="time"] {
+    .numpad-time-input {
+      width: 74px;
+      background: #090c09;
+      border: 1px solid var(--panel-border);
+      color: var(--highlight-yellow);
+      font-family: var(--font-mono);
+      font-weight: bold;
+      padding: 5px 6px;
+      font-size: 0.9rem;
+      text-align: center;
+      letter-spacing: 1px;
+    }
+
+    .numpad-time-input:focus {
+      outline: none;
+      border-color: var(--highlight-yellow);
+      background: #050705;
+    }
+
+    .mini-dur-btn {
       background: #090c09;
       border: 1px solid var(--panel-border);
       color: var(--text-main);
       font-family: var(--font-mono);
+      font-size: 0.72rem;
       padding: 4px 6px;
-      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .mini-dur-btn:hover {
+      border-color: var(--highlight-yellow);
+      color: var(--highlight-yellow);
     }
 
     .avail-window-row input[type="text"] {
       flex: 1;
-      min-width: 120px;
+      min-width: 110px;
       background: #090c09;
       border: 1px solid var(--panel-border);
       color: var(--text-main);
       font-family: var(--font-mono);
-      padding: 4px 6px;
+      padding: 5px 6px;
       font-size: 0.8rem;
     }
 
@@ -574,16 +599,30 @@
     .time-picker-column h4 {
       font-size: 1rem;
       color: var(--highlight-yellow);
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       text-align: center;
       font-family: var(--font-display);
       letter-spacing: 1px;
     }
 
+    .clock-direct-input {
+      width: 100%;
+      background: #090c09;
+      border: 1px solid var(--highlight-yellow);
+      color: var(--highlight-yellow);
+      font-family: var(--font-mono);
+      font-size: 1.1rem;
+      font-weight: bold;
+      text-align: center;
+      padding: 6px;
+      margin-bottom: 8px;
+      letter-spacing: 2px;
+    }
+
     .time-scroll-box {
       background: #090c09;
       border: 1px solid var(--panel-border);
-      height: 160px;
+      height: 140px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -867,7 +906,7 @@
         <button id="avail-close-top" class="btn-mil btn-alert" style="padding: 2px 8px; font-size: 0.75rem;">X</button>
       </div>
       <p style="font-size: 0.76rem; color: var(--text-dim); margin-top: 6px;">
-        Trage hier pro Wochentag alle Zeitfenster ein, an denen der Fahrschüler fahren kann (Endzeit muss nach Startzeit liegen).
+        NUM-Tastatur: 4 Ziffern eintippen (z. B. <code>0800</code> → <code>08:00</code>) – springt automatisch zum Ende. Schnell-Buttons setzen Dauer ab Startzeit.
       </p>
       <div id="avail-days-container" class="avail-scroll-area"></div>
       <div class="modal-actions">
@@ -886,10 +925,12 @@
       <div class="time-picker-grid">
         <div class="time-picker-column">
           <h4>STARTUHRZEIT</h4>
+          <input type="text" id="clock-start-input" class="clock-direct-input" maxlength="5" placeholder="08:00" inputmode="numeric">
           <div class="time-scroll-box" id="start-time-scroll"></div>
         </div>
         <div class="time-picker-column">
           <h4>ENDUHRZEIT</h4>
+          <input type="text" id="clock-end-input" class="clock-direct-input" maxlength="5" placeholder="09:30" inputmode="numeric">
           <div class="time-scroll-box" id="end-time-scroll"></div>
         </div>
       </div>
@@ -1093,9 +1134,113 @@
 
     function timeToMinutes(timeStr) {
       if (!timeStr) return null;
-      const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})$/);
+      const trimmed = timeStr.trim();
+      if (trimmed === "24:00") return 24 * 60;
+      const match = trimmed.match(/^(\d{1,2}):(\d{2})$/);
       if (!match) return null;
-      return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+      const h = parseInt(match[1], 10);
+      const m = parseInt(match[2], 10);
+      if (h < 0 || h > 24 || m < 0 || m > 59) return null;
+      if (h === 24 && m > 0) return null;
+      return h * 60 + m;
+    }
+
+    function minutesToHHMM(totalMins) {
+      const clamped = Math.max(0, Math.min(24 * 60, totalMins));
+      if (clamped === 24 * 60) return "00:00";
+      const h = Math.floor(clamped / 60);
+      const m = clamped % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    // Wandelt Ziffernfolge (z. B. "8" -> "08:00", "0830" -> "08:30", "1415" -> "14:15") in HH:MM um
+    function formatDigitsToTime(digits) {
+      const clean = digits.replace(/\D/g, "").slice(0, 4);
+      if (clean.length === 0) return "";
+      if (clean.length <= 2) {
+        const h = Math.min(23, parseInt(clean, 10));
+        return `${String(h).padStart(2, '0')}:00`;
+      }
+      const hPart = clean.slice(0, clean.length - 2);
+      const mPart = clean.slice(-2);
+      const h = Math.min(24, parseInt(hPart, 10));
+      const m = Math.min(59, parseInt(mPart, 10));
+      if (h === 24 && m > 0) return "00:00";
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    // Bindet schnelle NUM-Feld-Eingabe an ein Textfeld
+    function attachNumpadTimeInput(inputEl, onChangeTime, nextFocusEl = null) {
+      let digitBuffer = "";
+      let bufferTimer = null;
+
+      inputEl.addEventListener('focus', () => {
+        digitBuffer = "";
+        inputEl.select();
+      });
+
+      inputEl.addEventListener('keydown', (e) => {
+        if (e.key >= '0' && e.key <= '9') {
+          e.preventDefault();
+          clearTimeout(bufferTimer);
+          digitBuffer = (digitBuffer + e.key).slice(-4);
+
+          if (digitBuffer.length === 1) {
+            const firstDigit = parseInt(digitBuffer, 10);
+            inputEl.value = `${firstDigit}_:__`;
+          } else if (digitBuffer.length === 2) {
+            const h = Math.min(24, parseInt(digitBuffer, 10));
+            const hStr = h === 24 ? "00" : String(h).padStart(2, '0');
+            inputEl.value = `${hStr}:__`;
+          } else if (digitBuffer.length === 3) {
+            const h = Math.min(24, parseInt(digitBuffer.slice(0, 1), 10));
+            const m1 = digitBuffer.slice(1, 2);
+            const m2 = digitBuffer.slice(2, 3);
+            const m = Math.min(59, parseInt(`${m1}${m2}`, 10));
+            const hStr = h === 24 ? "00" : String(h).padStart(2, '0');
+            const formatted = `${hStr}:${String(m).padStart(2, '0')}`;
+            inputEl.value = formatted;
+            onChangeTime(formatted);
+          } else if (digitBuffer.length === 4) {
+            const formatted = formatDigitsToTime(digitBuffer);
+            inputEl.value = formatted;
+            onChangeTime(formatted);
+            digitBuffer = "";
+            if (nextFocusEl) {
+              setTimeout(() => nextFocusEl.focus(), 10);
+            }
+          }
+
+          bufferTimer = setTimeout(() => {
+            if (digitBuffer.length > 0 && digitBuffer.length < 4) {
+              const formatted = formatDigitsToTime(digitBuffer);
+              inputEl.value = formatted;
+              onChangeTime(formatted);
+              digitBuffer = "";
+            }
+          }, 900);
+        } else if (e.key === 'Backspace' || e.key === 'Delete') {
+          digitBuffer = "";
+        }
+      });
+
+      inputEl.addEventListener('blur', () => {
+        clearTimeout(bufferTimer);
+        digitBuffer = "";
+        const raw = inputEl.value.trim();
+        const mins = timeToMinutes(raw);
+        if (mins !== null) {
+          const norm = minutesToHHMM(mins);
+          inputEl.value = norm;
+          onChangeTime(norm);
+        } else if (/\d/.test(raw)) {
+          const formatted = formatDigitsToTime(raw);
+          if (formatted) {
+            inputEl.value = formatted;
+            onChangeTime(formatted);
+          }
+        }
+      });
     }
 
     function parseRangeToMinutes(rangeStr) {
@@ -1579,7 +1724,7 @@
       });
     }
 
-    // VERFÜGBARKEITS-MODAL LOGIK
+    // VERFÜGBARKEITS-MODAL LOGIK (MIT NUM-FELD & SCHNELL-DAUER)
     let activeAvailStudentKey = null;
     let draftAvailability = {};
 
@@ -1620,7 +1765,7 @@
         addBtn.style.fontSize = '0.75rem';
         addBtn.textContent = '+ Zeitraum';
         addBtn.onclick = () => {
-          draftAvailability[day].push({ start: "14:00", end: "20:00", notiz: "" });
+          draftAvailability[day].push({ start: "08:00", end: "09:30", notiz: "" });
           renderAvailabilityEditor();
         };
 
@@ -1643,21 +1788,39 @@
             row.className = 'avail-window-row';
 
             const startInput = document.createElement('input');
-            startInput.type = 'time';
-            startInput.value = win.start || "14:00";
-            startInput.oninput = (e) => { draftAvailability[day][idx].start = e.target.value; };
-            startInput.onchange = (e) => { draftAvailability[day][idx].start = e.target.value; };
+            startInput.type = 'text';
+            startInput.maxLength = 5;
+            startInput.inputMode = 'numeric';
+            startInput.className = 'numpad-time-input';
+            startInput.value = win.start || "08:00";
+            startInput.placeholder = "08:00";
+            startInput.title = "NUM-Feld: 4 Ziffern eintippen (z. B. 0800)";
+
+            const endInput = document.createElement('input');
+            endInput.type = 'text';
+            endInput.maxLength = 5;
+            endInput.inputMode = 'numeric';
+            endInput.className = 'numpad-time-input';
+            endInput.value = win.end || "09:30";
+            endInput.placeholder = "09:30";
+            endInput.title = "NUM-Feld: 4 Ziffern eintippen (z. B. 0930)";
+
+            attachNumpadTimeInput(
+              startInput,
+              (val) => { draftAvailability[day][idx].start = val; },
+              endInput
+            );
+
+            attachNumpadTimeInput(
+              endInput,
+              (val) => { draftAvailability[day][idx].end = val; },
+              null
+            );
 
             const sep = document.createElement('span');
             sep.textContent = 'bis';
             sep.style.fontSize = '0.78rem';
             sep.style.color = 'var(--text-dim)';
-
-            const endInput = document.createElement('input');
-            endInput.type = 'time';
-            endInput.value = win.end || "20:00";
-            endInput.oninput = (e) => { draftAvailability[day][idx].end = e.target.value; };
-            endInput.onchange = (e) => { draftAvailability[day][idx].end = e.target.value; };
 
             const noteInput = document.createElement('input');
             noteInput.type = 'text';
@@ -1665,7 +1828,36 @@
             noteInput.value = win.notiz || "";
             noteInput.oninput = (e) => { draftAvailability[day][idx].notiz = e.target.value; };
 
+            const applyDur = (mins) => {
+              const sMins = timeToMinutes(startInput.value);
+              if (sMins === null) return;
+              const endStr = minutesToHHMM(sMins + mins);
+              draftAvailability[day][idx].start = minutesToHHMM(sMins);
+              draftAvailability[day][idx].end = endStr;
+              startInput.value = minutesToHHMM(sMins);
+              endInput.value = endStr;
+            };
+
+            const dur45 = document.createElement('button');
+            dur45.type = 'button';
+            dur45.className = 'mini-dur-btn';
+            dur45.textContent = '+45m';
+            dur45.onclick = () => applyDur(45);
+
+            const dur60 = document.createElement('button');
+            dur60.type = 'button';
+            dur60.className = 'mini-dur-btn';
+            dur60.textContent = '+60m';
+            dur60.onclick = () => applyDur(60);
+
+            const dur90 = document.createElement('button');
+            dur90.type = 'button';
+            dur90.className = 'mini-dur-btn';
+            dur90.textContent = '+90m';
+            dur90.onclick = () => applyDur(90);
+
             const delBtn = document.createElement('button');
+            delBtn.type = 'button';
             delBtn.className = 'btn-mil btn-alert';
             delBtn.style.padding = '2px 7px';
             delBtn.style.fontSize = '0.72rem';
@@ -1678,6 +1870,9 @@
             row.appendChild(startInput);
             row.appendChild(sep);
             row.appendChild(endInput);
+            row.appendChild(dur45);
+            row.appendChild(dur60);
+            row.appendChild(dur90);
             row.appendChild(noteInput);
             row.appendChild(delBtn);
             list.appendChild(row);
@@ -1705,8 +1900,8 @@
           const eMin = timeToMinutes(w.end);
           if (w.start && w.end && sMin !== null && eMin !== null && eMin > sMin) {
             valid.push({
-              start: w.start,
-              end: w.end,
+              start: minutesToHHMM(sMin),
+              end: minutesToHHMM(eMin),
               notiz: (w.notiz || "").trim()
             });
           } else {
@@ -1930,6 +2125,7 @@
     let activeTimeSlotId = null;
     let selectedStartTime = "08:00";
     let selectedEndTime = "09:30";
+    let clockInputsInitialized = false;
 
     const TIME_OPTIONS = [];
     for (let h = 0; h <= 23; h++) {
@@ -1941,6 +2137,38 @@
     }
     TIME_OPTIONS.push("00:00");
 
+    function syncClockInputsFromState() {
+      const startInp = document.getElementById('clock-start-input');
+      const endInp = document.getElementById('clock-end-input');
+      if (startInp && document.activeElement !== startInp) startInp.value = selectedStartTime;
+      if (endInp && document.activeElement !== endInp) endInp.value = selectedEndTime;
+    }
+
+    function initClockDirectInputs() {
+      if (clockInputsInitialized) return;
+      clockInputsInitialized = true;
+      const startInp = document.getElementById('clock-start-input');
+      const endInp = document.getElementById('clock-end-input');
+
+      attachNumpadTimeInput(
+        startInp,
+        (val) => {
+          selectedStartTime = val;
+          highlightSelectedTimes();
+        },
+        endInp
+      );
+
+      attachNumpadTimeInput(
+        endInp,
+        (val) => {
+          selectedEndTime = val;
+          highlightSelectedTimes();
+        },
+        null
+      );
+    }
+
     window.openTimeClockModal = (day, slotId, currentTimeRange) => {
       if (userRole !== "admin") return;
       activeTimeDay = day;
@@ -1950,9 +2178,13 @@
       selectedStartTime = parts[0] || "08:00";
       selectedEndTime = parts[1] || "09:30";
 
+      initClockDirectInputs();
+      syncClockInputsFromState();
+
       document.getElementById('time-clock-subtitle').innerText = `${day} // Slot ${slotId.toUpperCase()}`;
       buildTimeSelectors();
       document.getElementById('time-clock-modal').style.display = 'flex';
+      setTimeout(() => document.getElementById('clock-start-input').focus(), 20);
     };
 
     function buildTimeSelectors() {
@@ -1967,6 +2199,7 @@
         btnStart.innerText = time;
         btnStart.onclick = () => {
           selectedStartTime = time;
+          syncClockInputsFromState();
           highlightSelectedTimes();
         };
         startBox.appendChild(btnStart);
@@ -1976,6 +2209,7 @@
         btnEnd.innerText = time;
         btnEnd.onclick = () => {
           selectedEndTime = time;
+          syncClockInputsFromState();
           highlightSelectedTimes();
         };
         endBox.appendChild(btnEnd);
@@ -1994,18 +2228,32 @@
     }
 
     window.applyQuickDuration = (durationMinutes) => {
-      const [sh, sm] = selectedStartTime.split(':').map(Number);
-      const startTotalMins = sh * 60 + sm;
+      const startInp = document.getElementById('clock-start-input');
+      const parsedStart = timeToMinutes(startInp ? startInp.value : selectedStartTime);
+      const startTotalMins = parsedStart !== null ? parsedStart : (() => {
+        const [sh, sm] = selectedStartTime.split(':').map(Number);
+        return sh * 60 + sm;
+      })();
+
+      selectedStartTime = minutesToHHMM(startTotalMins);
       const endTotalMins = startTotalMins + durationMinutes;
 
       const eh = Math.floor(endTotalMins / 60) % 24;
       const em = endTotalMins % 60;
 
       selectedEndTime = `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
+      syncClockInputsFromState();
       highlightSelectedTimes();
     };
 
     document.getElementById('time-clock-save').onclick = () => {
+      const startInp = document.getElementById('clock-start-input');
+      const endInp = document.getElementById('clock-end-input');
+      const sMins = timeToMinutes(startInp.value);
+      const eMins = timeToMinutes(endInp.value);
+      if (sMins !== null) selectedStartTime = minutesToHHMM(sMins);
+      if (eMins !== null) selectedEndTime = minutesToHHMM(eMins);
+
       const newTimeRange = `${selectedStartTime} - ${selectedEndTime}`;
       const calculatedDuration = flexCalculateDuration(newTimeRange);
 
