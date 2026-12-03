@@ -588,7 +588,7 @@
       color: #ff7a7a;
     }
 
-    /* TIME PICKER CLOCK MODAL */
+    /* TIME PICKER CLOCK MODAL (NUR NUM-FELD + SCHNELL-DAUER) */
     .time-picker-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -611,48 +611,24 @@
       border: 1px solid var(--highlight-yellow);
       color: var(--highlight-yellow);
       font-family: var(--font-mono);
-      font-size: 1.1rem;
+      font-size: 1.2rem;
       font-weight: bold;
       text-align: center;
-      padding: 6px;
-      margin-bottom: 8px;
+      padding: 8px;
       letter-spacing: 2px;
     }
 
-    .time-scroll-box {
-      background: #090c09;
-      border: 1px solid var(--panel-border);
-      height: 140px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding: 5px;
-    }
-
-    .time-option-btn {
-      background: var(--panel-bg);
-      color: var(--text-main);
-      border: 1px solid var(--panel-border);
-      padding: 8px;
-      text-align: center;
-      cursor: pointer;
-      font-family: var(--font-mono);
-      font-size: 1.05rem;
-    }
-
-    .time-option-btn:hover, .time-option-btn.selected {
-      background: var(--highlight-yellow);
-      color: #000;
-      font-weight: bold;
-      border-color: var(--highlight-yellow);
+    .clock-direct-input:focus {
+      outline: none;
+      background: #050705;
+      box-shadow: 0 0 6px rgba(207, 161, 68, 0.35);
     }
 
     .quick-duration-chips {
       display: flex;
       gap: 5px;
       flex-wrap: wrap;
-      margin-top: 15px;
+      margin-top: 8px;
     }
 
     .chip-btn {
@@ -916,7 +892,7 @@
     </div>
   </div>
 
-  <!-- TIME CLOCK MODAL -->
+  <!-- TIME CLOCK MODAL (OHNE SCROLL-BOXEN) -->
   <div id="time-clock-modal" class="modal">
     <div class="modal-content" style="max-width: 480px;">
       <h3>ZEITSPANNE EINSTELLEN</h3>
@@ -926,12 +902,10 @@
         <div class="time-picker-column">
           <h4>STARTUHRZEIT</h4>
           <input type="text" id="clock-start-input" class="clock-direct-input" maxlength="5" placeholder="08:00" inputmode="numeric">
-          <div class="time-scroll-box" id="start-time-scroll"></div>
         </div>
         <div class="time-picker-column">
           <h4>ENDUHRZEIT</h4>
           <input type="text" id="clock-end-input" class="clock-direct-input" maxlength="5" placeholder="09:30" inputmode="numeric">
-          <div class="time-scroll-box" id="end-time-scroll"></div>
         </div>
       </div>
 
@@ -1153,7 +1127,6 @@
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     }
 
-    // Wandelt Ziffernfolge (z. B. "8" -> "08:00", "0830" -> "08:30", "1415" -> "14:15") in HH:MM um
     function formatDigitsToTime(digits) {
       const clean = digits.replace(/\D/g, "").slice(0, 4);
       if (clean.length === 0) return "";
@@ -1169,7 +1142,6 @@
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     }
 
-    // Bindet schnelle NUM-Feld-Eingabe an ein Textfeld
     function attachNumpadTimeInput(inputEl, onChangeTime, nextFocusEl = null) {
       let digitBuffer = "";
       let bufferTimer = null;
@@ -2127,16 +2099,6 @@
     let selectedEndTime = "09:30";
     let clockInputsInitialized = false;
 
-    const TIME_OPTIONS = [];
-    for (let h = 0; h <= 23; h++) {
-      for (let m = 0; m < 60; m += 5) {
-        const hh = String(h).padStart(2, '0');
-        const mm = String(m).padStart(2, '0');
-        TIME_OPTIONS.push(`${hh}:${mm}`);
-      }
-    }
-    TIME_OPTIONS.push("00:00");
-
     function syncClockInputsFromState() {
       const startInp = document.getElementById('clock-start-input');
       const endInp = document.getElementById('clock-end-input');
@@ -2154,7 +2116,6 @@
         startInp,
         (val) => {
           selectedStartTime = val;
-          highlightSelectedTimes();
         },
         endInp
       );
@@ -2163,7 +2124,6 @@
         endInp,
         (val) => {
           selectedEndTime = val;
-          highlightSelectedTimes();
         },
         null
       );
@@ -2182,50 +2142,9 @@
       syncClockInputsFromState();
 
       document.getElementById('time-clock-subtitle').innerText = `${day} // Slot ${slotId.toUpperCase()}`;
-      buildTimeSelectors();
       document.getElementById('time-clock-modal').style.display = 'flex';
       setTimeout(() => document.getElementById('clock-start-input').focus(), 20);
     };
-
-    function buildTimeSelectors() {
-      const startBox = document.getElementById('start-time-scroll');
-      const endBox = document.getElementById('end-time-scroll');
-      startBox.innerHTML = "";
-      endBox.innerHTML = "";
-
-      TIME_OPTIONS.forEach(time => {
-        const btnStart = document.createElement('button');
-        btnStart.className = `time-option-btn ${time === selectedStartTime ? 'selected' : ''}`;
-        btnStart.innerText = time;
-        btnStart.onclick = () => {
-          selectedStartTime = time;
-          syncClockInputsFromState();
-          highlightSelectedTimes();
-        };
-        startBox.appendChild(btnStart);
-
-        const btnEnd = document.createElement('button');
-        btnEnd.className = `time-option-btn ${time === selectedEndTime ? 'selected' : ''}`;
-        btnEnd.innerText = time;
-        btnEnd.onclick = () => {
-          selectedEndTime = time;
-          syncClockInputsFromState();
-          highlightSelectedTimes();
-        };
-        endBox.appendChild(btnEnd);
-      });
-    }
-
-    function highlightSelectedTimes() {
-      document.querySelectorAll('#start-time-scroll .time-option-btn').forEach(btn => {
-        if (btn.innerText === selectedStartTime) btn.classList.add('selected');
-        else btn.classList.remove('selected');
-      });
-      document.querySelectorAll('#end-time-scroll .time-option-btn').forEach(btn => {
-        if (btn.innerText === selectedEndTime) btn.classList.add('selected');
-        else btn.classList.remove('selected');
-      });
-    }
 
     window.applyQuickDuration = (durationMinutes) => {
       const startInp = document.getElementById('clock-start-input');
@@ -2243,7 +2162,6 @@
 
       selectedEndTime = `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
       syncClockInputsFromState();
-      highlightSelectedTimes();
     };
 
     document.getElementById('time-clock-save').onclick = () => {
