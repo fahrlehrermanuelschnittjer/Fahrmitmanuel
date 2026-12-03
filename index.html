@@ -882,7 +882,7 @@
         <button id="avail-close-top" class="btn-mil btn-alert" style="padding: 2px 8px; font-size: 0.75rem;">X</button>
       </div>
       <p style="font-size: 0.76rem; color: var(--text-dim); margin-top: 6px;">
-        NUM-Tastatur: 4 Ziffern eintippen (z. B. <code>0800</code> → <code>08:00</code>) – springt automatisch zum Ende. Schnell-Buttons setzen Dauer ab Startzeit.
+        NUM-Feld: Ziffern tippen (z. B. <code>0800</code> → <code>08:00</code>) – bei 4 Ziffern Wechsel zum Ende. Schnell-Buttons setzen Dauer ab Startzeit.
       </p>
       <div id="avail-days-container" class="avail-scroll-area"></div>
       <div class="modal-actions">
@@ -892,7 +892,7 @@
     </div>
   </div>
 
-  <!-- TIME CLOCK MODAL (OHNE SCROLL-BOXEN) -->
+  <!-- TIME CLOCK MODAL (OHNE SCROLL-BOXEN, OHNE COUNTDOWN) -->
   <div id="time-clock-modal" class="modal">
     <div class="modal-content" style="max-width: 480px;">
       <h3>ZEITSPANNE EINSTELLEN</h3>
@@ -1142,64 +1142,35 @@
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     }
 
+    // Eingabe ohne Countdown: Ziffern tippen, bei 4 Ziffern zu HH:MM formatieren und optional zum nächsten Feld springen
     function attachNumpadTimeInput(inputEl, onChangeTime, nextFocusEl = null) {
-      let digitBuffer = "";
-      let bufferTimer = null;
-
       inputEl.addEventListener('focus', () => {
-        digitBuffer = "";
         inputEl.select();
       });
 
       inputEl.addEventListener('keydown', (e) => {
         if (e.key >= '0' && e.key <= '9') {
-          e.preventDefault();
-          clearTimeout(bufferTimer);
-          digitBuffer = (digitBuffer + e.key).slice(-4);
-
-          if (digitBuffer.length === 1) {
-            const firstDigit = parseInt(digitBuffer, 10);
-            inputEl.value = `${firstDigit}_:__`;
-          } else if (digitBuffer.length === 2) {
-            const h = Math.min(24, parseInt(digitBuffer, 10));
-            const hStr = h === 24 ? "00" : String(h).padStart(2, '0');
-            inputEl.value = `${hStr}:__`;
-          } else if (digitBuffer.length === 3) {
-            const h = Math.min(24, parseInt(digitBuffer.slice(0, 1), 10));
-            const m1 = digitBuffer.slice(1, 2);
-            const m2 = digitBuffer.slice(2, 3);
-            const m = Math.min(59, parseInt(`${m1}${m2}`, 10));
-            const hStr = h === 24 ? "00" : String(h).padStart(2, '0');
-            const formatted = `${hStr}:${String(m).padStart(2, '0')}`;
-            inputEl.value = formatted;
-            onChangeTime(formatted);
-          } else if (digitBuffer.length === 4) {
-            const formatted = formatDigitsToTime(digitBuffer);
-            inputEl.value = formatted;
-            onChangeTime(formatted);
-            digitBuffer = "";
-            if (nextFocusEl) {
-              setTimeout(() => nextFocusEl.focus(), 10);
-            }
-          }
-
-          bufferTimer = setTimeout(() => {
-            if (digitBuffer.length > 0 && digitBuffer.length < 4) {
-              const formatted = formatDigitsToTime(digitBuffer);
+          const currentDigits = inputEl.value.replace(/\D/g, "");
+          if (currentDigits.length < 4) {
+            e.preventDefault();
+            const nextDigits = currentDigits + e.key;
+            if (nextDigits.length === 4) {
+              const formatted = formatDigitsToTime(nextDigits);
               inputEl.value = formatted;
               onChangeTime(formatted);
-              digitBuffer = "";
+              if (nextFocusEl) {
+                nextFocusEl.focus();
+              }
+            } else {
+              inputEl.value = nextDigits;
             }
-          }, 900);
-        } else if (e.key === 'Backspace' || e.key === 'Delete') {
-          digitBuffer = "";
+          }
         }
       });
 
       inputEl.addEventListener('blur', () => {
-        clearTimeout(bufferTimer);
-        digitBuffer = "";
         const raw = inputEl.value.trim();
+        if (!raw) return;
         const mins = timeToMinutes(raw);
         if (mins !== null) {
           const norm = minutesToHHMM(mins);
@@ -1766,7 +1737,7 @@
             startInput.className = 'numpad-time-input';
             startInput.value = win.start || "08:00";
             startInput.placeholder = "08:00";
-            startInput.title = "NUM-Feld: 4 Ziffern eintippen (z. B. 0800)";
+            startInput.title = "NUM-Feld: Ziffern tippen (z. B. 0800)";
 
             const endInput = document.createElement('input');
             endInput.type = 'text';
@@ -1775,7 +1746,7 @@
             endInput.className = 'numpad-time-input';
             endInput.value = win.end || "09:30";
             endInput.placeholder = "09:30";
-            endInput.title = "NUM-Feld: 4 Ziffern eintippen (z. B. 0930)";
+            endInput.title = "NUM-Feld: Ziffern tippen (z. B. 0930)";
 
             attachNumpadTimeInput(
               startInput,
