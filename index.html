@@ -165,6 +165,11 @@
       font-family: var(--font-mono);
     }
 
+    .student-quick-filter {
+      margin-bottom: 6px;
+      border-color: var(--highlight-yellow) !important;
+    }
+
     /* DAY TABS NAVIGATION */
     .day-tabs {
       display: flex;
@@ -836,7 +841,8 @@
       <p id="modal-slot-subtitle" style="font-size: 0.8rem; color: var(--highlight-yellow); margin-bottom: 10px;"></p>
 
       <div class="form-group" id="student-select-group">
-        <label>FAHRSCHÜLER WÄHLEN (NACH ZEITRAUM-HAKEN SORTIERT)</label>
+        <label for="modal-student-filter">FAHRSCHÜLER (ANFANGSBUCHSTABEN EINTIPPEN)</label>
+        <input type="text" id="modal-student-filter" class="student-quick-filter" placeholder="Vorname tippen..." autocomplete="off">
         <select id="modal-student-select"></select>
         <div id="modal-student-avail-info" class="avail-preview-badge hidden"></div>
       </div>
@@ -1101,6 +1107,9 @@
     let weekData = {};
     let customTimeSlots = {};
 
+    let modalStudentContext = { day: null, slotId: null };
+    let allModalStudentItems = [];
+
     function isSelfBookingAllowed(student) {
       if (!student) return false;
       return student.selbstBuchen !== false;
@@ -1358,7 +1367,7 @@
     onValue(ref(db, "schueler/"), (snapshot) => {
       dbUsers = snapshot.val() || {};
       if (userRole === "admin") {
-        loadStudentList();
+        loadStudentList(modalStudentContext.day, modalStudentContext.slotId);
         renderManageStudentList();
         const selectEl = document.getElementById('modal-student-select');
         if (selectEl && document.getElementById('booking-modal').style.display === 'flex') {
@@ -1533,14 +1542,83 @@
       }
     });
 
-    function loadStudentList(day = null, slotId = null) {
+    function buildStudentOptionLabel(item, hasSlotContext) {
+      let suffix = ` [${item.count}x]`;
+      if (hasSlotContext) {
+        if (item.evalRes.status === 'full') {
+          suffix = ` — Haken gesetzt [${item.count}x]`;
+        } else if (item.evalRes.status === 'none') {
+          suffix = ` — kein Haken [${item.count}x]`;
+        } else {
+          suffix = ` — keine Haken [${item.count}x]`;
+        }
+      }
+      return `${item.name}${suffix}`;
+    }
+
+    function populateStudentSelectOptions(items, preferredValue = null) {
       const select = document.getElementById('modal-student-select');
-      const previousVal = select.value;
+      const hasSlotContext = !!(modalStudentContext.day && modalStudentContext.slotId);
       select.innerHTML = "";
+
+      items.forEach(item => {
+        const option = document.createElement('option');
+        option.value = item.name;
+        option.textContent = buildStudentOptionLabel(item, hasSlotContext);
+        select.appendChild(option);
+      });
+
+      if (items.length === 0) {
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = "";
+        emptyOpt.textContent = "Kein passender Fahrschüler";
+        select.appendChild(emptyOpt);
+        select.value = "";
+      } else if (preferredValue && items.some(s => s.name === preferredValue)) {
+        select.value = preferredValue;
+      } else {
+        select.selectedIndex = 0;
+      }
+
+      updateModalCheckboxes(select.value);
+      updateModalAvailabilityPreview(select.value, modalStudentContext.day, modalStudentContext.slotId);
+    }
+
+    function filterStudentSelectByQuery(queryText) {
+      const q = (queryText || "").trim().toLowerCase();
+      const select = document.getElementById('modal-student-select');
+      const currentSelected = select.value;
+
+      if (!q) {
+        populateStudentSelectOptions(allModalStudentItems, currentSelected);
+        return;
+      }
+
+      // Treffer, deren Vorname / Name mit den eingetippten Buchstaben beginnt, zuerst
+      const startsWithMatches = allModalStudentItems.filter(item =>
+        item.name.toLowerCase().startsWith(q)
+      );
+      const containsMatches = allModalStudentItems.filter(item =>
+        !item.name.toLowerCase().startsWith(q) && item.name.toLowerCase().includes(q)
+      );
+      const orderedMatches = [...startsWithMatches, ...containsMatches];
+
+      if (orderedMatches.length > 0) {
+        populateStudentSelectOptions(orderedMatches, orderedMatches[0].name);
+      } else {
+        populateStudentSelectOptions([], "");
+      }
+    }
+
+    function loadStudentList(day = null, slotId = null) {
+      modalStudentContext = { day, slotId };
+      const select = document.getElementById('modal-student-select');
+      const filterInput = document.getElementById('modal-student-filter');
+      const previousVal = select.value;
 
       const bookingCounts = getStudentWeeklyBookingsCount();
 
-      const studentItems = Object.values(dbUsers)
+      allModalStudentItems = Object.values(dbUsers)
         .filter(student => student && student.name)
         .map(student => {
           const evalRes = (day && slotId)
@@ -1553,39 +1631,18 @@
           };
         });
 
-      studentItems.sort((a, b) => {
+      allModalStudentItems.sort((a, b) => {
         if (a.evalRes.rank !== b.evalRes.rank) {
           return a.evalRes.rank - b.evalRes.rank;
         }
         return a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
       });
 
-      studentItems.forEach(item => {
-        const option = document.createElement('option');
-        option.value = item.name;
-
-        let prefix = "";
-        let suffix = ` [${item.count}x]`;
-
-        if (day && slotId) {
-          if (item.evalRes.status === 'full') {
-            prefix = "✓ ";
-            suffix = ` (Haken gesetzt) [${item.count}x]`;
-          } else if (item.evalRes.status === 'none') {
-            prefix = "x ";
-            suffix = ` (kein Haken) [${item.count}x]`;
-          } else {
-            prefix = "— ";
-            suffix = ` (keine Haken) [${item.count}x]`;
-          }
-        }
-
-        option.textContent = `${prefix}${item.name}${suffix}`;
-        select.appendChild(option);
-      });
-
-      if (previousVal && studentItems.some(s => s.name === previousVal)) {
-        select.value = previousVal;
+      const currentFilterVal = filterInput ? filterInput.value.trim() : "";
+      if (currentFilterVal) {
+        filterStudentSelectByQuery(currentFilterVal);
+      } else {
+        populateStudentSelectOptions(allModalStudentItems, previousVal);
       }
 
       select.onchange = () => {
@@ -1593,6 +1650,30 @@
         updateModalAvailabilityPreview(select.value, day, slotId);
       };
     }
+
+    document.getElementById('modal-student-filter').addEventListener('input', (e) => {
+      filterStudentSelectByQuery(e.target.value);
+    });
+
+    document.getElementById('modal-student-filter').addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const select = document.getElementById('modal-student-select');
+        if (select.options.length > 0) {
+          select.focus();
+          if (select.selectedIndex < select.options.length - 1) {
+            select.selectedIndex += 1;
+            select.dispatchEvent(new Event('change'));
+          }
+        }
+      } else if (e.key === 'Enter') {
+        const select = document.getElementById('modal-student-select');
+        if (select.value) {
+          e.preventDefault();
+          document.getElementById('modal-save-btn').click();
+        }
+      }
+    });
 
     function updateModalAvailabilityPreview(selectedStudentName, day, slotId) {
       const box = document.getElementById('modal-student-avail-info');
@@ -2255,6 +2336,9 @@
       document.getElementById('modal-reset-btn').classList.remove('hidden');
       document.getElementById('modal-free-btn').classList.remove('hidden');
 
+      const filterInput = document.getElementById('modal-student-filter');
+      filterInput.value = "";
+
       loadStudentList(day, slotId);
 
       const slotState = weekData[currentTargetSlot] || {};
@@ -2276,6 +2360,7 @@
       noteInput.value = slotState.note || "";
 
       document.getElementById('booking-modal').style.display = 'flex';
+      setTimeout(() => filterInput.focus(), 20);
     }
 
     function openStudentRequestModal(day, slotId, slotTimeRange) {
