@@ -379,20 +379,27 @@
 
     .student-manage-list {
       margin-top: 6px;
-      max-height: 260px;
+      max-height: 360px;
       overflow-y: auto;
     }
 
     .student-item {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      flex-direction: column;
       background: #090c09;
       border: 1px solid var(--panel-border);
       padding: 6px 8px;
-      margin-bottom: 4px;
+      margin-bottom: 6px;
+      gap: 6px;
+    }
+
+    .student-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+      width: 100%;
     }
 
     .student-name-text {
@@ -401,6 +408,54 @@
       overflow: hidden;
       text-overflow: ellipsis;
       margin-right: 6px;
+    }
+
+    /* INFOBOX / NOTIZEN PRO FAHRSCHÜLER */
+    .student-note-box {
+      width: 100%;
+      background: #101510;
+      border: 1px solid var(--panel-border);
+      padding: 5px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .student-note-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.7rem;
+      color: var(--highlight-yellow);
+      letter-spacing: 0.5px;
+    }
+
+    .student-note-status {
+      font-size: 0.68rem;
+      color: var(--text-dim);
+    }
+
+    .student-note-status.saved {
+      color: #8fd18b;
+    }
+
+    .student-note-textarea {
+      width: 100%;
+      min-height: 46px;
+      resize: vertical;
+      background: #090c09;
+      border: 1px solid #263325;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.35;
+      padding: 5px 7px;
+    }
+
+    .student-note-textarea:focus {
+      outline: none;
+      border-color: var(--highlight-yellow);
+      background: #050705;
     }
 
     /* RECHTS ANGEDOCKTE CHECKBOX-GRUPPE */
@@ -481,7 +536,7 @@
 
     .modal-content {
       background: var(--panel-bg); border: 2px solid var(--highlight-yellow);
-      padding: 20px; width: 95%; max-width: 580px;
+      padding: 20px; width: 95%; max-width: 580px; max-height: 92vh; overflow-y: auto;
     }
 
     .modal-actions {
@@ -494,6 +549,7 @@
       max-height: 88vh;
       display: flex;
       flex-direction: column;
+      overflow-y: hidden;
     }
 
     .avail-scroll-area {
@@ -722,6 +778,7 @@
       max-height: 85vh;
       display: flex;
       flex-direction: column;
+      overflow-y: hidden;
     }
 
     .legal-header {
@@ -874,11 +931,18 @@
         <div id="modal-student-avail-info" class="avail-preview-badge hidden"></div>
       </div>
 
-      <!-- HAKEN INFO BOX IM BUCHUNGSFENSTER (NUR FAHRLEHRER) -->
+      <!-- HAKEN + INFOBOX IM BUCHUNGSFENSTER (NUR FAHRLEHRER) -->
       <div class="form-group" id="modal-checkboxes-group">
         <label>FAHRSCHÜLER STATUS / INFOS (FAHRLEHRER)</label>
         <div class="checkbox-group-inline" id="modal-student-info-checkboxes" style="background: #090c09; padding: 6px; border: 1px solid var(--panel-border); margin-left: 0;">
           <!-- Dynamisch befüllt -->
+        </div>
+        <div id="modal-student-note-wrapper" class="student-note-box" style="margin-top: 6px;">
+          <div class="student-note-header">
+            <span>INFOBOX / NOTIZEN ZUM FAHRSCHÜLER</span>
+            <span id="modal-student-note-status" class="student-note-status"></span>
+          </div>
+          <textarea id="modal-student-note-textarea" class="student-note-textarea" placeholder="Dauerhafte Notizen zu diesem Fahrschüler eintragen..."></textarea>
         </div>
       </div>
 
@@ -913,7 +977,7 @@
       </div>
 
       <div class="form-group" id="modal-note-group">
-        <label>NOTIZ (WIRD IN DER ÜBERSICHT HINTEN ANGEHÄNGT)</label>
+        <label>SLOT-NOTIZ (WIRD IN DER ÜBERSICHT HINTEN ANGEHÄNGT)</label>
         <input type="text" id="modal-note-input" placeholder="z. B. pünktlich abholen / Sonderwunsch">
       </div>
 
@@ -1025,6 +1089,8 @@
     const BIEDENKOPF_LAT = 50.9167;
     const BIEDENKOPF_LNG = 8.5167;
 
+    const SLOT_COUNT_PER_DAY = 24;
+
     const INFO_KEYS = ["GS_AS", "GFA", "VR", "SW", "SF", "PV"];
     const INFO_LABELS = {
       GS_AS: "GS/AS",
@@ -1095,34 +1161,67 @@
     setInterval(updateHeaderClockAndSun, 1000);
     updateHeaderClockAndSun();
 
-    // 14 Zeilen pro Wochentag (s1 bis s14)
-    const DEFAULT_TIME_SLOTS_14 = [
-      { id: "s1", time: "06:00 - 07:30", duration: 90 },
-      { id: "s2", time: "07:30 - 09:00", duration: 90 },
-      { id: "s3", time: "09:15 - 10:45", duration: 90 },
-      { id: "s4", time: "10:45 - 12:15", duration: 90 },
-      { id: "s5", time: "12:15 - 13:15", duration: 60 },
-      { id: "s6", time: "13:15 - 14:45", duration: 90 },
-      { id: "s7", time: "14:45 - 16:15", duration: 90 },
-      { id: "s8", time: "16:15 - 17:45", duration: 90 },
-      { id: "s9", time: "17:45 - 18:00", duration: 15 },
-      { id: "s10", time: "18:00 - 19:30", duration: 90 },
-      { id: "s11", time: "19:30 - 21:00", duration: 90 },
-      { id: "s12", time: "21:00 - 22:30", duration: 90 },
-      { id: "s13", time: "22:30 - 23:15", duration: 45 },
-      { id: "s14", time: "23:15 - 00:00", duration: 45 }
+    // 24 Zeilen pro Wochentag (s1 bis s24) als DSTT-Standard
+    const DSTT_SLOTS_24 = [
+      { id: "s1",  time: "06:00 - 06:45", duration: 45, status: "frei" },
+      { id: "s2",  time: "06:45 - 07:30", duration: 45, status: "frei" },
+      { id: "s3",  time: "07:30 - 08:15", duration: 45, status: "frei" },
+      { id: "s4",  time: "08:15 - 09:00", duration: 45, status: "frei" },
+      { id: "s5",  time: "09:00 - 09:30", duration: 30, status: "Pause" },
+      { id: "s6",  time: "09:30 - 10:15", duration: 45, status: "frei" },
+      { id: "s7",  time: "10:15 - 11:00", duration: 45, status: "frei" },
+      { id: "s8",  time: "11:00 - 11:45", duration: 45, status: "frei" },
+      { id: "s9",  time: "11:45 - 12:30", duration: 45, status: "frei" },
+      { id: "s10", time: "12:30 - 13:00", duration: 30, status: "Pause" },
+      { id: "s11", time: "13:00 - 13:45", duration: 45, status: "frei" },
+      { id: "s12", time: "13:45 - 14:30", duration: 45, status: "frei" },
+      { id: "s13", time: "14:30 - 15:15", duration: 45, status: "frei" },
+      { id: "s14", time: "15:15 - 16:00", duration: 45, status: "frei" },
+      { id: "s15", time: "16:00 - 16:45", duration: 45, status: "frei" },
+      { id: "s16", time: "16:45 - 17:30", duration: 45, status: "frei" },
+      { id: "s17", time: "17:30 - 18:00", duration: 30, status: "Pause" },
+      { id: "s18", time: "18:00 - 18:45", duration: 45, status: "Theorieunterricht" },
+      { id: "s19", time: "18:45 - 19:30", duration: 45, status: "Theorieunterricht" },
+      { id: "s20", time: "19:30 - 20:15", duration: 45, status: "frei" },
+      { id: "s21", time: "20:15 - 21:00", duration: 45, status: "frei" },
+      { id: "s22", time: "21:00 - 21:45", duration: 45, status: "frei" },
+      { id: "s23", time: "21:45 - 22:30", duration: 45, status: "frei" },
+      { id: "s24", time: "22:30 - 23:15", duration: 45, status: "frei" }
     ];
 
+    const DEFAULT_TIME_SLOTS_24 = DSTT_SLOTS_24.map(({ id, time, duration }) => ({ id, time, duration }));
+
     const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+
+    function getDsttStatusForDayAndSlot(day, slotIndex) {
+      const baseStatus = DSTT_SLOTS_24[slotIndex]?.status || "frei";
+      if ((day === "Freitag" || day === "Samstag") && baseStatus === "Theorieunterricht") {
+        return "frei";
+      }
+      return baseStatus;
+    }
 
     function buildDefaultWeekSchedule() {
       const sched = {};
       DAYS.forEach(day => {
-        for (let i = 1; i <= 14; i++) {
-          sched[`${day}_s${i}`] = { status: "-", type: "Übungsfahrt", location: "-", note: "" };
+        for (let i = 1; i <= SLOT_COUNT_PER_DAY; i++) {
+          sched[`${day}_s${i}`] = {
+            status: getDsttStatusForDayAndSlot(day, i - 1),
+            type: "Übungsfahrt",
+            location: "-",
+            note: ""
+          };
         }
       });
       return sched;
+    }
+
+    function buildDsttStructureForAllDays() {
+      const struct = {};
+      DAYS.forEach(day => {
+        struct[`ZEITEN_${day}`] = DEFAULT_TIME_SLOTS_24.map(s => ({ ...s }));
+      });
+      return struct;
     }
 
     const DEFAULT_WEEK_SCHEDULE = buildDefaultWeekSchedule();
@@ -1136,6 +1235,64 @@
 
     let modalStudentContext = { day: null, slotId: null };
     let allModalStudentItems = [];
+    const noteSaveTimers = {};
+
+    function saveStudentNote(firebaseKey, noteText, statusEl = null) {
+      if (!firebaseKey) return;
+      if (statusEl) {
+        statusEl.textContent = "Speichert...";
+        statusEl.classList.remove("saved");
+      }
+      update(ref(db, `schueler/${firebaseKey}`), {
+        notiz: noteText
+      })
+        .then(() => {
+          if (dbUsers[firebaseKey]) {
+            dbUsers[firebaseKey].notiz = noteText;
+          }
+          if (statusEl) {
+            statusEl.textContent = "Gespeichert";
+            statusEl.classList.add("saved");
+          }
+        })
+        .catch((err) => {
+          if (statusEl) {
+            statusEl.textContent = "Fehler!";
+            statusEl.classList.remove("saved");
+          }
+          alert("Fehler beim Speichern der Notiz: " + err.message);
+        });
+    }
+
+    function scheduleStudentNoteSave(firebaseKey, noteText, statusEl = null) {
+      if (!firebaseKey) return;
+      if (statusEl) {
+        statusEl.textContent = "Änderung...";
+        statusEl.classList.remove("saved");
+      }
+      if (noteSaveTimers[firebaseKey]) {
+        clearTimeout(noteSaveTimers[firebaseKey]);
+      }
+      noteSaveTimers[firebaseKey] = setTimeout(() => {
+        delete noteSaveTimers[firebaseKey];
+        saveStudentNote(firebaseKey, noteText, statusEl);
+      }, 500);
+    }
+
+    function flushStudentNoteSave(firebaseKey, noteText, statusEl = null) {
+      if (!firebaseKey) return;
+      if (noteSaveTimers[firebaseKey]) {
+        clearTimeout(noteSaveTimers[firebaseKey]);
+        delete noteSaveTimers[firebaseKey];
+      }
+      const currentSaved = (dbUsers[firebaseKey] && dbUsers[firebaseKey].notiz) || "";
+      if (currentSaved !== noteText) {
+        saveStudentNote(firebaseKey, noteText, statusEl);
+      } else if (statusEl && statusEl.textContent === "Änderung...") {
+        statusEl.textContent = "Gespeichert";
+        statusEl.classList.add("saved");
+      }
+    }
 
     function isSelfBookingAllowed(student) {
       if (!student) return false;
@@ -1165,18 +1322,16 @@
     }
 
     function getSlotsForDay(day) {
-      let baseSlots;
+      let baseSlots = [];
       if (customTimeSlots && Array.isArray(customTimeSlots[`ZEITEN_${day}`]) && customTimeSlots[`ZEITEN_${day}`].length > 0) {
         baseSlots = JSON.parse(JSON.stringify(customTimeSlots[`ZEITEN_${day}`]));
-      } else {
-        baseSlots = JSON.parse(JSON.stringify(DEFAULT_TIME_SLOTS_14));
       }
 
       const normalized = [];
-      for (let i = 1; i <= 14; i++) {
+      for (let i = 1; i <= SLOT_COUNT_PER_DAY; i++) {
         const expectedId = `s${i}`;
         const existing = baseSlots.find(s => s && s.id === expectedId) || baseSlots[i - 1];
-        const fallback = DEFAULT_TIME_SLOTS_14[i - 1];
+        const fallback = DEFAULT_TIME_SLOTS_24[i - 1];
         normalized.push({
           id: expectedId,
           time: (existing && existing.time) ? existing.time : fallback.time,
@@ -1279,7 +1434,7 @@
         DAYS.forEach(day => {
           const dayObj = source[day];
           if (dayObj && typeof dayObj === 'object') {
-            for (let i = 1; i <= 14; i++) {
+            for (let i = 1; i <= SLOT_COUNT_PER_DAY; i++) {
               const sid = `s${i}`;
               if (dayObj[sid] === true) {
                 result[day][sid] = true;
@@ -1395,7 +1550,11 @@
       dbUsers = snapshot.val() || {};
       if (userRole === "admin") {
         loadStudentList(modalStudentContext.day, modalStudentContext.slotId);
-        renderManageStudentList();
+        const activeEl = document.activeElement;
+        const isEditingManageNote = activeEl && activeEl.classList && activeEl.classList.contains('admin-manage-note-textarea');
+        if (!isEditingManageNote) {
+          renderManageStudentList();
+        }
         const selectEl = document.getElementById('modal-student-select');
         if (selectEl && document.getElementById('booking-modal').style.display === 'flex') {
           updateModalCheckboxes(selectEl.value);
@@ -1412,7 +1571,11 @@
       if (currentUser) {
         renderSchedule();
         if (userRole === "admin") {
-          renderManageStudentList();
+          const activeEl = document.activeElement;
+          const isEditingManageNote = activeEl && activeEl.classList && activeEl.classList.contains('admin-manage-note-textarea');
+          if (!isEditingManageNote) {
+            renderManageStudentList();
+          }
           if (document.getElementById('availability-modal').style.display === 'flex') {
             renderAvailabilityEditor();
           }
@@ -1542,6 +1705,7 @@
           pin: null,
           erstellt: new Date().toISOString(),
           selbstBuchen: true,
+          notiz: "",
           info: { GS_AS: false, GFA: false, VR: false, SW: false, SF: false, PV: false },
           zeitraeume: {}
         })
@@ -1560,13 +1724,18 @@
     });
 
     document.getElementById('reset-times-btn').addEventListener('click', () => {
-      if (confirm("Möchtest du alle Zeiten und Eintragungen wirklich auf die Standardeinteilung (14 Zeilen/Tag) zurücksetzen?")) {
+      if (confirm("Möchtest du alle Zeiten und Eintragungen wirklich auf die DSTT-Standardbelegung (24 Zeilen/Tag) zurücksetzen?")) {
+        const dsttSchedule = buildDefaultWeekSchedule();
+        const dsttStructure = buildDsttStructureForAllDays();
         Promise.all([
-          remove(ref(db, "wochenstruktur/")),
-          set(ref(db, "wochenplan/"), DEFAULT_WEEK_SCHEDULE)
+          set(ref(db, "wochenstruktur/"), dsttStructure),
+          set(ref(db, "wochenplan/"), dsttSchedule)
         ])
           .then(() => {
-            alert("Zeiten und Eintragungen wurden erfolgreich zurückgesetzt!");
+            customTimeSlots = dsttStructure;
+            weekData = dsttSchedule;
+            renderSchedule();
+            alert("Zeiten und Eintragungen wurden auf DSTT zurückgesetzt!");
           })
           .catch((err) => {
             alert("Fehler beim Zurücksetzen: " + err.message);
@@ -1797,6 +1966,9 @@
         const item = document.createElement('div');
         item.className = 'student-item';
 
+        const topRow = document.createElement('div');
+        topRow.className = 'student-item-top';
+
         const nameSpan = document.createElement('span');
         nameSpan.className = 'student-name-text';
         nameSpan.textContent = student.name;
@@ -1842,11 +2014,48 @@
         deleteBtn.textContent = 'Entfernen';
         deleteBtn.onclick = () => removeStudent(key, student.name);
 
-        item.appendChild(nameSpan);
-        item.appendChild(checkboxGroup);
-        item.appendChild(selfBookBtn);
-        item.appendChild(timesBtn);
-        item.appendChild(deleteBtn);
+        topRow.appendChild(nameSpan);
+        topRow.appendChild(checkboxGroup);
+        topRow.appendChild(selfBookBtn);
+        topRow.appendChild(timesBtn);
+        topRow.appendChild(deleteBtn);
+
+        // INFOBOX FÜR DAUERHAFTE NOTIZEN ZUM FAHRSCHÜLER
+        const noteBox = document.createElement('div');
+        noteBox.className = 'student-note-box';
+
+        const noteHeader = document.createElement('div');
+        noteHeader.className = 'student-note-header';
+
+        const noteTitle = document.createElement('span');
+        noteTitle.textContent = 'INFOBOX / NOTIZEN';
+
+        const noteStatus = document.createElement('span');
+        noteStatus.className = 'student-note-status';
+        noteStatus.textContent = (student.notiz && student.notiz.trim()) ? 'Gespeichert' : '';
+        if (noteStatus.textContent) noteStatus.classList.add('saved');
+
+        noteHeader.appendChild(noteTitle);
+        noteHeader.appendChild(noteStatus);
+
+        const noteTextarea = document.createElement('textarea');
+        noteTextarea.className = 'student-note-textarea admin-manage-note-textarea';
+        noteTextarea.placeholder = `Notizen zu ${student.name} eintragen (wird automatisch gespeichert)...`;
+        noteTextarea.value = student.notiz || '';
+
+        noteTextarea.addEventListener('input', (e) => {
+          scheduleStudentNoteSave(key, e.target.value, noteStatus);
+        });
+
+        noteTextarea.addEventListener('blur', (e) => {
+          flushStudentNoteSave(key, e.target.value, noteStatus);
+        });
+
+        noteBox.appendChild(noteHeader);
+        noteBox.appendChild(noteTextarea);
+
+        item.appendChild(topRow);
+        item.appendChild(noteBox);
         manageContainer.appendChild(item);
       });
     }
@@ -2035,11 +2244,17 @@
 
     function updateModalCheckboxes(selectedStudentName) {
       const container = document.getElementById('modal-student-info-checkboxes');
+      const noteWrapper = document.getElementById('modal-student-note-wrapper');
+      const noteTextarea = document.getElementById('modal-student-note-textarea');
+      const noteStatus = document.getElementById('modal-student-note-status');
       if (!container) return;
       container.innerHTML = "";
 
       const userEntry = Object.entries(dbUsers).find(([id, s]) => s.name && s.name.toLowerCase() === (selectedStudentName || "").toLowerCase());
-      if (!userEntry) return;
+      if (!userEntry) {
+        if (noteWrapper) noteWrapper.classList.add('hidden');
+        return;
+      }
 
       const [firebaseKey, studentData] = userEntry;
       const studentInfo = studentData.info || {};
@@ -2065,6 +2280,25 @@
       selfBookBtn.textContent = allowed ? 'Selbst buchen: EIN' : 'Selbst buchen: AUS';
       selfBookBtn.onclick = () => toggleStudentSelfBooking(firebaseKey, allowed);
       container.appendChild(selfBookBtn);
+
+      if (noteWrapper && noteTextarea) {
+        noteWrapper.classList.remove('hidden');
+        if (document.activeElement !== noteTextarea || noteTextarea.dataset.studentKey !== firebaseKey) {
+          noteTextarea.value = studentData.notiz || "";
+        }
+        noteTextarea.dataset.studentKey = firebaseKey;
+        noteTextarea.placeholder = `Notizen zu ${studentData.name} eintragen...`;
+        if (noteStatus) {
+          noteStatus.textContent = (studentData.notiz && studentData.notiz.trim()) ? "Gespeichert" : "";
+          noteStatus.classList.toggle("saved", !!(studentData.notiz && studentData.notiz.trim()));
+        }
+        noteTextarea.oninput = (e) => {
+          scheduleStudentNoteSave(firebaseKey, e.target.value, noteStatus);
+        };
+        noteTextarea.onblur = (e) => {
+          flushStudentNoteSave(firebaseKey, e.target.value, noteStatus);
+        };
+      }
     }
 
     function removeStudent(firebaseKey, studentName) {
@@ -2118,7 +2352,7 @@
 
       const bookedColor = bookedMinutes > 495 ? "var(--alert-red)" : "#6ba368";
 
-      let headerHtml = `<span>Frei: <b style="color:var(--color-frei)">${freeMinutes}m</b></span><span>Stundenplan // ${activeDay}</span><span>Gebucht: <b style="color:${bookedColor}">${bookedMinutes}m</b></span>`;
+      let headerHtml = `<span>Frei: <b style="color:var(--color-frei)">${freeMinutes}m</b></span><span>Stundenplan // ${activeDay} (24)</span><span>Gebucht: <b style="color:${bookedColor}">${bookedMinutes}m</b></span>`;
 
       let html = `<div class="day-header">${headerHtml}</div><div class="slots-grid">`;
 
@@ -2321,7 +2555,7 @@
         const slotIdx = daySlots.findIndex(s => s.id === activeTimeSlotId);
 
         if (slotIdx !== -1) {
-          const defaultRow = DEFAULT_TIME_SLOTS_14[slotIdx];
+          const defaultRow = DEFAULT_TIME_SLOTS_24[slotIdx];
           daySlots[slotIdx].time = defaultRow.time;
           daySlots[slotIdx].duration = defaultRow.duration;
 
@@ -2440,12 +2674,21 @@
       document.getElementById('booking-modal').style.display = 'flex';
     }
 
+    function flushModalStudentNote() {
+      const noteTextarea = document.getElementById('modal-student-note-textarea');
+      const noteStatus = document.getElementById('modal-student-note-status');
+      if (noteTextarea && noteTextarea.dataset.studentKey) {
+        flushStudentNoteSave(noteTextarea.dataset.studentKey, noteTextarea.value, noteStatus);
+      }
+    }
+
     document.getElementById('modal-save-btn').onclick = () => {
       const location = document.getElementById('modal-location-select').value;
       const lessonType = document.getElementById('modal-lesson-type-select').value;
       const note = document.getElementById('modal-note-input').value.trim();
 
       if (userRole === "admin") {
+        flushModalStudentNote();
         const studentName = document.getElementById('modal-student-select').value;
         if (!studentName) {
           alert("Bitte wählen Sie einen Fahrschüler aus!");
@@ -2468,35 +2711,41 @@
     };
 
     document.getElementById('modal-termin-btn').onclick = () => {
+      flushModalStudentNote();
       const note = document.getElementById('modal-note-input').value.trim();
       updateSlot(currentTargetSlot, { status: "Termin", location: "-", type: "Termin", note: note });
       document.getElementById('booking-modal').style.display = 'none';
     };
 
     document.getElementById('modal-theorie-btn').onclick = () => {
+      flushModalStudentNote();
       const note = document.getElementById('modal-note-input').value.trim();
       updateSlot(currentTargetSlot, { status: "Theorieunterricht", location: "-", type: "Übungsfahrt", note: note });
       document.getElementById('booking-modal').style.display = 'none';
     };
 
     document.getElementById('modal-pause-btn').onclick = () => {
+      flushModalStudentNote();
       const note = document.getElementById('modal-note-input').value.trim();
       updateSlot(currentTargetSlot, { status: "Pause", location: "-", type: "Übungsfahrt", note: note });
       document.getElementById('booking-modal').style.display = 'none';
     };
 
     document.getElementById('modal-reset-btn').onclick = () => {
+      flushModalStudentNote();
       updateSlot(currentTargetSlot, { status: "-", location: "-", type: "Übungsfahrt", note: "" });
       document.getElementById('booking-modal').style.display = 'none';
     };
 
     document.getElementById('modal-free-btn').onclick = () => {
+      flushModalStudentNote();
       const note = document.getElementById('modal-note-input').value.trim();
       updateSlot(currentTargetSlot, { status: "frei", location: "-", type: "Übungsfahrt", note: note });
       document.getElementById('booking-modal').style.display = 'none';
     };
 
     document.getElementById('modal-cancel-btn').onclick = () => {
+      flushModalStudentNote();
       document.getElementById('booking-modal').style.display = 'none';
     };
 
@@ -2593,17 +2842,17 @@
         <li>Vor- und Nachname des Fahrschülers (vom Fahrlehrer angelegt)</li>
         <li>Selbstgewählte 4-stellige Zugangs-PIN</li>
         <li>Zeitpunkt der Erstellung des Profils</li>
-        <li>Ausbildungsbezogene Status-Vermerke des Fahrlehrers (GS/AS, GFA, VR, SW, SF, PV) sowie die Freigabe zur selbstständigen Terminanfrage</li>
+        <li>Ausbildungsbezogene Status-Vermerke des Fahrlehrers (GS/AS, GFA, VR, SW, SF, PV, individuelle Notizen) sowie die Freigabe zur selbstständigen Terminanfrage</li>
         <li>Vom Fahrlehrer nach Rücksprache gesetzte Auswahl-Haken für eingetragene Wochentags-Zeiträume</li>
         <li>Gebuchte bzw. angefragte Fahrstunden-Zeiten, Fahrt-Typen, Notizen und gewählte Abholorte</li>
       </ul>
       <p>
-        <strong>Zweck und Rechtsgrundlage:</strong> Durchführung der praktischen Fahrausbildung im Rahmen der Ausbildung bei der Fahrschule Netsch sowie effiziente Terminvereinbarung und -koordination auf Grundlage Ihrer mitgeteilten zeitlichen Verfügbarkeit (Art. 6 Abs. 1 lit. b DSGVO). Weder Ihre hinterlegten Zeitraum-Haken noch Ihre Status-Vermerke oder Buchungsdaten sind für andere Fahrschüler einsehbar; gebuchte Slots erscheinen für andere Nutzer ausschließlich neutral als „belegt“.
+        <strong>Zweck und Rechtsgrundlage:</strong> Durchführung der praktischen Fahrausbildung im Rahmen der Ausbildung bei der Fahrschule Netsch sowie effiziente Terminvereinbarung und -koordination auf Grundlage Ihrer mitgeteilten zeitlichen Verfügbarkeit (Art. 6 Abs. 1 lit. b DSGVO). Weder Ihre hinterlegten Zeitraum-Haken noch Ihre Status-Vermerke, Notizen oder Buchungsdaten sind für andere Fahrschüler einsehbar; gebuchte Slots erscheinen für andere Nutzer ausschließlich neutral als „belegt“.
       </p>
 
       <h4>5. Speicherdauer</h4>
       <p>
-        Ihre Daten in der Datenbank (einschließlich der hinterlegten Zeitraum-Haken) werden gespeichert, solange Ihr Ausbildungsverhältnis besteht. Bei Änderungen Ihrer Stundenpläne oder Arbeitszeiten werden die Einträge aktualisiert; nach Abschluss oder Beendigung der Fahrausbildung werden Ihr Profil sowie sämtliche zugehörigen Planungsdaten durch den Fahrlehrer gelöscht.
+        Ihre Daten in der Datenbank (einschließlich der hinterlegten Zeitraum-Haken und Notizen) werden gespeichert, solange Ihr Ausbildungsverhältnis besteht. Bei Änderungen Ihrer Stundenpläne oder Arbeitszeiten werden die Einträge aktualisiert; nach Abschluss oder Beendigung der Fahrausbildung werden Ihr Profil sowie sämtliche zugehörigen Planungsdaten durch den Fahrlehrer gelöscht.
       </p>
 
       <h4>6. Ihre Rechte als betroffene Person</h4>
