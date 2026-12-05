@@ -22,6 +22,8 @@
       --color-termin: #3498DB;
       --color-empty: #444444;
       --color-belegt: #555555;
+      --avail-green: #7fd97a;
+      --unavail-red: #ff6b6b;
       --font-mono: 'Consolas', 'Lucida Console', 'Courier New', monospace;
       --font-display: 'Bahnschrift', 'Arial Narrow', 'Impact', sans-serif;
     }
@@ -163,6 +165,28 @@
       width: 100%; padding: 8px; background: #090c09;
       border: 1px solid var(--panel-border); color: var(--text-main);
       font-family: var(--font-mono);
+    }
+
+    #modal-student-select.student-avail-green {
+      color: var(--avail-green);
+      border-color: #6ba368;
+      font-weight: bold;
+    }
+
+    #modal-student-select.student-avail-red {
+      color: var(--unavail-red);
+      border-color: var(--unavail-red);
+    }
+
+    #modal-student-select option.opt-avail-green {
+      color: var(--avail-green);
+      background-color: #090c09;
+      font-weight: bold;
+    }
+
+    #modal-student-select option.opt-avail-red {
+      color: var(--unavail-red);
+      background-color: #090c09;
     }
 
     .student-quick-filter {
@@ -670,30 +694,6 @@
       opacity: 0.85;
     }
 
-    .avail-empty-note {
-      font-size: 0.76rem;
-      color: var(--text-dim);
-      padding: 4px 2px;
-    }
-
-    .avail-preview-badge {
-      font-size: 0.78rem;
-      padding: 5px 8px;
-      margin-top: 5px;
-      border: 1px solid var(--panel-border);
-      background: #090c09;
-    }
-
-    .avail-preview-badge.match-full {
-      border-color: #6ba368;
-      color: #8fd18b;
-    }
-
-    .avail-preview-badge.match-none {
-      border-color: var(--alert-red);
-      color: #ff7a7a;
-    }
-
     /* TIME PICKER CLOCK MODAL (NUR NUM-FELD + SCHNELL-DAUER) */
     .time-picker-grid {
       display: grid;
@@ -928,7 +928,6 @@
         <label for="modal-student-filter">FAHRSCHÜLER (ANFANGSBUCHSTABEN EINTIPPEN)</label>
         <input type="text" id="modal-student-filter" class="student-quick-filter" placeholder="Vorname tippen..." autocomplete="off">
         <select id="modal-student-select"></select>
-        <div id="modal-student-avail-info" class="avail-preview-badge hidden"></div>
       </div>
 
       <!-- HAKEN + INFOBOX IM BUCHUNGSFENSTER (NUR FAHRLEHRER) -->
@@ -1770,18 +1769,26 @@
       }
     });
 
-    function buildStudentOptionLabel(item, hasSlotContext) {
-      let suffix = ` [${item.count}x]`;
-      if (hasSlotContext) {
-        if (item.evalRes.status === 'full') {
-          suffix = ` — Haken gesetzt [${item.count}x]`;
-        } else if (item.evalRes.status === 'none') {
-          suffix = ` — kein Haken [${item.count}x]`;
-        } else {
-          suffix = ` — keine Haken [${item.count}x]`;
-        }
+    function buildStudentOptionLabel(item) {
+      return `${item.name} [${item.count}x]`;
+    }
+
+    function syncStudentSelectColor(selectedStudentName) {
+      const select = document.getElementById('modal-student-select');
+      if (!select) return;
+
+      select.classList.remove('student-avail-green', 'student-avail-red');
+
+      if (!selectedStudentName || !modalStudentContext.day || !modalStudentContext.slotId) {
+        return;
       }
-      return `${item.name}${suffix}`;
+
+      const matchedItem = allModalStudentItems.find(
+        i => i.name.toLowerCase() === selectedStudentName.toLowerCase()
+      );
+      if (matchedItem) {
+        select.classList.add(matchedItem.evalRes.status === 'full' ? 'student-avail-green' : 'student-avail-red');
+      }
     }
 
     function populateStudentSelectOptions(items, preferredValue = null) {
@@ -1792,7 +1799,11 @@
       items.forEach(item => {
         const option = document.createElement('option');
         option.value = item.name;
-        option.textContent = buildStudentOptionLabel(item, hasSlotContext);
+        option.textContent = buildStudentOptionLabel(item);
+        if (hasSlotContext) {
+          option.classList.add(item.evalRes.status === 'full' ? 'opt-avail-green' : 'opt-avail-red');
+          option.style.color = item.evalRes.status === 'full' ? '#7fd97a' : '#ff6b6b';
+        }
         select.appendChild(option);
       });
 
@@ -1808,8 +1819,8 @@
         select.selectedIndex = 0;
       }
 
+      syncStudentSelectColor(select.value);
       updateModalCheckboxes(select.value);
-      updateModalAvailabilityPreview(select.value, modalStudentContext.day, modalStudentContext.slotId);
     }
 
     function filterStudentSelectByQuery(queryText) {
@@ -1873,8 +1884,8 @@
       }
 
       select.onchange = () => {
+        syncStudentSelectColor(select.value);
         updateModalCheckboxes(select.value);
-        updateModalAvailabilityPreview(select.value, day, slotId);
       };
     }
 
@@ -1901,39 +1912,6 @@
         }
       }
     });
-
-    function updateModalAvailabilityPreview(selectedStudentName, day, slotId) {
-      const box = document.getElementById('modal-student-avail-info');
-      if (!box) return;
-
-      if (!selectedStudentName || !day || !slotId) {
-        box.classList.add('hidden');
-        return;
-      }
-
-      const userEntry = Object.entries(dbUsers).find(([id, s]) => s.name && s.name.toLowerCase() === selectedStudentName.toLowerCase());
-      if (!userEntry) {
-        box.classList.add('hidden');
-        return;
-      }
-
-      const student = userEntry[1];
-      const evalRes = evaluateStudentSlotAvailability(student, day, slotId);
-
-      box.classList.remove('hidden', 'match-full', 'match-none');
-
-      const dayListText = evalRes.checkedTimesForDay.length > 0
-        ? evalRes.checkedTimesForDay.join(', ')
-        : 'Keine Haken am ' + day;
-
-      if (evalRes.status === 'full') {
-        box.classList.add('match-full');
-        box.innerHTML = `<b>Haken gesetzt!</b> Gehakte DSTT-Zeiträume am ${day}: ${dayListText}`;
-      } else {
-        box.classList.add('match-none');
-        box.innerHTML = `<b>Kein Haken für diesen Zeitraum.</b> Gehakte DSTT-Zeiträume am ${day}: ${dayListText}`;
-      }
-    }
 
     function toggleStudentInfo(firebaseKey, infoKey, isChecked) {
       update(ref(db, `schueler/${firebaseKey}/info`), {
@@ -2668,8 +2646,8 @@
         studentSelect.value = cleanName;
       }
 
+      syncStudentSelectColor(studentSelect.value);
       updateModalCheckboxes(studentSelect.value);
-      updateModalAvailabilityPreview(studentSelect.value, day, slotId);
 
       lessonTypeSelect.value = slotState.type ? slotState.type.trim() : "Übungsfahrt";
       locationSelect.value = slotState.location || "-";
