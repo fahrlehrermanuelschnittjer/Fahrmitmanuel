@@ -116,6 +116,24 @@
       font-weight: bold;
     }
 
+    .sun-trend {
+      margin-left: 3px;
+      font-size: 0.75rem;
+      font-weight: bold;
+    }
+
+    .sun-trend.up {
+      color: #7fd97a;
+    }
+
+    .sun-trend.down {
+      color: #ff6b6b;
+    }
+
+    .sun-trend.flat {
+      color: var(--text-dim);
+    }
+
     .status-tag {
       background: var(--panel-border);
       color: var(--highlight-yellow);
@@ -855,8 +873,8 @@
       <div class="header-info-grid">
         <div class="info-item">&#128205; Biedenkopf</div>
         <div class="info-item">&#128338; <span id="header-time">--:--:--</span></div>
-        <div class="info-item">&#127749; <span id="header-sunrise">--:--</span></div>
-        <div class="info-item">&#127750; <span id="header-sunset">--:--</span></div>
+        <div class="info-item">&#127749; <span id="header-sunrise">--:--</span><span id="header-sunrise-trend" class="sun-trend"></span></div>
+        <div class="info-item">&#127750; <span id="header-sunset">--:--</span><span id="header-sunset-trend" class="sun-trend"></span></div>
       </div>
     </div>
   </header>
@@ -1029,19 +1047,19 @@
       <div style="margin-top: 15px;">
         <label style="font-size: 0.8rem; color: var(--text-dim);">SCHNELL-DAUER WÄHLEN</label>
         <div class="quick-duration-chips">
-          <button class="chip-btn" onclick="applyQuickDuration(15)">15 Min.</button>
-          <button class="chip-btn" onclick="applyQuickDuration(30)">30 Min.</button>
-          <button class="chip-btn" onclick="applyQuickDuration(45)">45 Min.</button>
-          <button class="chip-btn" onclick="applyQuickDuration(55)">55 Min.</button>
-          <button class="chip-btn" onclick="applyQuickDuration(60)">60 Min.</button>
-          <button class="chip-btn" onclick="applyQuickDuration(90)">90 Min.</button>
+          <button type="button" class="chip-btn" onclick="applyQuickDuration(15)">15 Min.</button>
+          <button type="button" class="chip-btn" onclick="applyQuickDuration(30)">30 Min.</button>
+          <button type="button" class="chip-btn" onclick="applyQuickDuration(45)">45 Min.</button>
+          <button type="button" class="chip-btn" onclick="applyQuickDuration(55)">55 Min.</button>
+          <button type="button" class="chip-btn" onclick="applyQuickDuration(60)">60 Min.</button>
+          <button type="button" class="chip-btn" onclick="applyQuickDuration(90)">90 Min.</button>
         </div>
       </div>
 
       <div class="modal-actions" style="margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
-        <button id="time-clock-cancel" class="btn-mil btn-alert" style="width: 100%;">Abbrechen</button>
-        <button id="time-clock-delete" class="btn-mil btn-alert" style="width: 100%; border-color: var(--alert-red);">Uhrzeit löschen</button>
-        <button id="time-clock-save" class="btn-mil" style="width: 100%;">Zeit übernehmen</button>
+        <button type="button" id="time-clock-cancel" class="btn-mil btn-alert" style="width: 100%;">Abbrechen</button>
+        <button type="button" id="time-clock-delete" class="btn-mil btn-alert" style="width: 100%; border-color: var(--alert-red);">Uhrzeit löschen</button>
+        <button type="button" id="time-clock-save" class="btn-mil" style="width: 100%;">Zeit übernehmen</button>
       </div>
     </div>
   </div>
@@ -1121,7 +1139,14 @@
 
       const cos_omega = (Math.sin(-0.83 * radians) - Math.sin(lat * radians) * Math.sin(D * radians)) / (Math.cos(lat * radians) * Math.cos(D * radians));
 
-      if (cos_omega > 1 || cos_omega < -1) return { sunrise: "--:--", sunset: "--:--" };
+      if (cos_omega > 1 || cos_omega < -1) {
+        return {
+          sunrise: "--:--",
+          sunset: "--:--",
+          sunriseMinutes: null,
+          sunsetMinutes: null
+        };
+      }
 
       const omega = Math.acos(cos_omega) * (180.0 / Math.PI);
       const j_set = j_transit + omega / 360.0;
@@ -1135,25 +1160,69 @@
       const local_rise = (utc_time_rise + tz_offset + 24) % 24;
       const local_set = (utc_time_set + tz_offset + 24) % 24;
 
+      const toMinutes = (decimalHours) => Math.round(decimalHours * 60);
+
       const formatTime = (decimalHours) => {
-        const hrs = Math.floor(decimalHours);
-        const mins = Math.floor((decimalHours - hrs) * 60);
+        const totalMins = toMinutes(decimalHours);
+        const hrs = Math.floor(totalMins / 60) % 24;
+        const mins = totalMins % 60;
         return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
       };
 
       return {
         sunrise: formatTime(local_rise),
-        sunset: formatTime(local_set)
+        sunset: formatTime(local_set),
+        sunriseMinutes: toMinutes(local_rise),
+        sunsetMinutes: toMinutes(local_set)
       };
+    }
+
+    function applyTrendArrow(el, todayMins, prevMins, labelText) {
+      if (!el) return;
+      el.classList.remove("up", "down", "flat");
+      if (todayMins === null || prevMins === null) {
+        el.textContent = "";
+        el.title = "";
+        return;
+      }
+      if (todayMins > prevMins) {
+        el.textContent = "↑";
+        el.classList.add("up");
+        el.title = `${labelText} rückt vor (später als gestern)`;
+      } else if (todayMins < prevMins) {
+        el.textContent = "↓";
+        el.classList.add("down");
+        el.title = `${labelText} geht zurück (früher als gestern)`;
+      } else {
+        el.textContent = "–";
+        el.classList.add("flat");
+        el.title = `${labelText} unverändert gegenüber gestern`;
+      }
     }
 
     function updateHeaderClockAndSun() {
       const now = new Date();
       document.getElementById('header-time').innerText = now.toLocaleTimeString('de-DE');
 
-      const sun = calculateSunTimes(BIEDENKOPF_LAT, BIEDENKOPF_LNG, now);
-      document.getElementById('header-sunrise').innerText = sun.sunrise;
-      document.getElementById('header-sunset').innerText = sun.sunset;
+      const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      const sunToday = calculateSunTimes(BIEDENKOPF_LAT, BIEDENKOPF_LNG, now);
+      const sunYesterday = calculateSunTimes(BIEDENKOPF_LAT, BIEDENKOPF_LNG, yesterday);
+
+      document.getElementById('header-sunrise').innerText = sunToday.sunrise;
+      document.getElementById('header-sunset').innerText = sunToday.sunset;
+
+      applyTrendArrow(
+        document.getElementById('header-sunrise-trend'),
+        sunToday.sunriseMinutes,
+        sunYesterday.sunriseMinutes,
+        "Sonnenaufgang"
+      );
+      applyTrendArrow(
+        document.getElementById('header-sunset-trend'),
+        sunToday.sunsetMinutes,
+        sunYesterday.sunsetMinutes,
+        "Sonnenuntergang"
+      );
     }
 
     setInterval(updateHeaderClockAndSun, 1000);
@@ -1382,6 +1451,24 @@
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     }
 
+    function normalizeClockInputValue(inputEl, onChangeTime) {
+      if (!inputEl) return;
+      const raw = inputEl.value.trim();
+      if (!raw) return;
+      const mins = timeToMinutes(raw);
+      if (mins !== null) {
+        const norm = minutesToHHMM(mins);
+        inputEl.value = norm;
+        onChangeTime(norm);
+      } else if (/\d/.test(raw)) {
+        const formatted = formatDigitsToTime(raw);
+        if (formatted) {
+          inputEl.value = formatted;
+          onChangeTime(formatted);
+        }
+      }
+    }
+
     function attachNumpadTimeInput(inputEl, onChangeTime, nextFocusEl = null) {
       inputEl.addEventListener('focus', () => {
         inputEl.select();
@@ -1404,24 +1491,16 @@
               inputEl.value = nextDigits;
             }
           }
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          normalizeClockInputValue(inputEl, onChangeTime);
+          document.getElementById('time-clock-save').click();
         }
       });
 
       inputEl.addEventListener('blur', () => {
-        const raw = inputEl.value.trim();
-        if (!raw) return;
-        const mins = timeToMinutes(raw);
-        if (mins !== null) {
-          const norm = minutesToHHMM(mins);
-          inputEl.value = norm;
-          onChangeTime(norm);
-        } else if (/\d/.test(raw)) {
-          const formatted = formatDigitsToTime(raw);
-          if (formatted) {
-            inputEl.value = formatted;
-            onChangeTime(formatted);
-          }
-        }
+        normalizeClockInputValue(inputEl, onChangeTime);
       });
     }
 
@@ -2470,6 +2549,7 @@
       clockInputsInitialized = true;
       const startInp = document.getElementById('clock-start-input');
       const endInp = document.getElementById('clock-end-input');
+      const clockModal = document.getElementById('time-clock-modal');
 
       attachNumpadTimeInput(
         startInp,
@@ -2486,6 +2566,19 @@
         },
         null
       );
+
+      clockModal.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && clockModal.style.display === 'flex') {
+          const active = document.activeElement;
+          if (active && active.tagName === 'BUTTON') {
+            return;
+          }
+          e.preventDefault();
+          normalizeClockInputValue(startInp, (val) => { selectedStartTime = val; });
+          normalizeClockInputValue(endInp, (val) => { selectedEndTime = val; });
+          document.getElementById('time-clock-save').click();
+        }
+      });
     }
 
     window.openTimeClockModal = (day, slotId, currentTimeRange) => {
