@@ -1001,7 +1001,7 @@
         <button id="avail-close-top" class="btn-mil btn-alert" style="padding: 2px 8px; font-size: 0.75rem;">X</button>
       </div>
       <p style="font-size: 0.76rem; color: var(--text-dim); margin-top: 6px;">
-        Es erscheinen Zeiträume, bei denen „frei“ oder ein Fahrschüler eingetragen ist. Haken setzen = verfügbar in diesem Zeitraum.
+        Hier erscheinen ausschließlich die festen DSTT-Standardzeiträume (unabhängig von Änderungen in der Übersicht). Haken setzen = verfügbar in diesem Zeitraum.
       </p>
       <div id="avail-days-container" class="avail-scroll-area"></div>
       <div class="modal-actions">
@@ -1161,7 +1161,7 @@
     setInterval(updateHeaderClockAndSun, 1000);
     updateHeaderClockAndSun();
 
-    // 24 Zeilen pro Wochentag (s1 bis s24) als DSTT-Standard
+    // 24 Zeilen pro Wochentag (s1 bis s24) als unveränderlicher DSTT-Standard
     const DSTT_SLOTS_24 = [
       { id: "s1",  time: "06:00 - 06:45", duration: 45, status: "frei" },
       { id: "s2",  time: "06:45 - 07:30", duration: 45, status: "frei" },
@@ -1199,6 +1199,24 @@
         return "frei";
       }
       return baseStatus;
+    }
+
+    // Feste DSTT-Standardzeiträume für das Zeiträume-Auswahlfenster (unabhängig von Änderungen in der Übersicht)
+    function getFixedDsttPeriodsForDay(day) {
+      return DSTT_SLOTS_24
+        .map((slot, idx) => ({
+          id: slot.id,
+          time: slot.time,
+          duration: slot.duration,
+          dsttStatus: getDsttStatusForDayAndSlot(day, idx)
+        }))
+        .filter(slot => slot.dsttStatus === "frei");
+    }
+
+    function isFixedDsttPeriodSlot(day, slotId) {
+      const idx = DSTT_SLOTS_24.findIndex(s => s.id === slotId);
+      if (idx === -1) return false;
+      return getDsttStatusForDayAndSlot(day, idx) === "frei";
     }
 
     function buildDefaultWeekSchedule() {
@@ -1297,28 +1315,6 @@
     function isSelfBookingAllowed(student) {
       if (!student) return false;
       return student.selbstBuchen !== false;
-    }
-
-    function getSlotStatusTag(day, slotId) {
-      const slotState = weekData[`${day}_${slotId}`];
-      const status = slotState && slotState.status ? slotState.status.trim() : "-";
-      if (!status || status === "-") return null;
-      if (status === "frei") return "frei";
-      if (status === "Theorieunterricht" || status === "Pause" || status === "Termin") return null;
-      return status;
-    }
-
-    function isSlotEligibleForPeriodSelection(day, slotId) {
-      return getSlotStatusTag(day, slotId) !== null;
-    }
-
-    function getEligibleSlotsForDay(day) {
-      return getSlotsForDay(day)
-        .map(slot => ({
-          ...slot,
-          statusLabel: getSlotStatusTag(day, slot.id)
-        }))
-        .filter(slot => slot.statusLabel !== null);
     }
 
     function getSlotsForDay(day) {
@@ -1436,7 +1432,7 @@
           if (dayObj && typeof dayObj === 'object') {
             for (let i = 1; i <= SLOT_COUNT_PER_DAY; i++) {
               const sid = `s${i}`;
-              if (dayObj[sid] === true) {
+              if (dayObj[sid] === true && isFixedDsttPeriodSlot(day, sid)) {
                 result[day][sid] = true;
               }
             }
@@ -1448,8 +1444,8 @@
       DAYS.forEach(day => {
         const arr = source[day];
         if (!Array.isArray(arr) || arr.length === 0) return;
-        const daySlots = getSlotsForDay(day);
-        daySlots.forEach(slot => {
+        const fixedDsttSlots = getFixedDsttPeriodsForDay(day);
+        fixedDsttSlots.forEach(slot => {
           const parts = slot.time.split('-');
           if (parts.length !== 2) return;
           const sMin = timeToMinutes(parts[0]);
@@ -1474,19 +1470,57 @@
       let total = 0;
       DAYS.forEach(day => {
         Object.entries(map[day] || {}).forEach(([sid, val]) => {
-          if (val === true && isSlotEligibleForPeriodSelection(day, sid)) total++;
+          if (val === true && isFixedDsttPeriodSlot(day, sid)) total++;
         });
       });
       return total;
     }
 
+    function isSlotCoveredByStudentDsttChecks(day, slotId, dayMap) {
+      const currentDaySlots = getSlotsForDay(day);
+      const currentSlot = currentDaySlots.find(s => s.id === slotId);
+      const fixedDsttSlots = getFixedDsttPeriodsForDay(day);
+
+      if (currentSlot && currentSlot.time) {
+        const parts = currentSlot.time.split('-');
+        if (parts.length === 2) {
+          const sMin = timeToMinutes(parts[0]);
+          const eMin = timeToMinutes(parts[1]);
+          if (sMin !== null && eMin !== null && eMin > sMin) {
+            // Prüfen, ob jeder 15-Minuten-Block des aktuellen Slots durch gehakte DSTT-Zeiträume abgedeckt ist
+            const checkedIntervals = fixedDsttSlots
+              .filter(ds => dayMap[ds.id] === true)
+              .map(ds => {
+                const dp = ds.time.split('-');
+                return { start: timeToMinutes(dp[0]), end: timeToMinutes(dp[1]) };
+              })
+              .filter(iv => iv.start !== null && iv.end !== null);
+
+            if (checkedIntervals.length > 0) {
+              let allCovered = true;
+              for (let t = sMin; t < eMin; t += 15) {
+                const blockCovered = checkedIntervals.some(iv => iv.start <= t && iv.end >= t + 15);
+                if (!blockCovered) {
+                  allCovered = false;
+                  break;
+                }
+              }
+              if (allCovered) return true;
+            }
+          }
+        }
+      }
+
+      return dayMap[slotId] === true && isFixedDsttPeriodSlot(day, slotId);
+    }
+
     function evaluateStudentSlotAvailability(student, day, slotId) {
       const map = getNormalizedStudentSlotMap(student);
       const dayMap = map[day] || {};
-      const isChecked = dayMap[slotId] === true;
+      const isChecked = isSlotCoveredByStudentDsttChecks(day, slotId, dayMap);
 
-      const eligibleSlotsForDay = getEligibleSlotsForDay(day);
-      const checkedTimesForDay = eligibleSlotsForDay
+      const fixedDsttForDay = getFixedDsttPeriodsForDay(day);
+      const checkedTimesForDay = fixedDsttForDay
         .filter(s => dayMap[s.id] === true)
         .map(s => s.time);
 
@@ -1576,9 +1610,6 @@
           if (!isEditingManageNote) {
             renderManageStudentList();
           }
-          if (document.getElementById('availability-modal').style.display === 'flex') {
-            renderAvailabilityEditor();
-          }
         }
       }
     });
@@ -1587,9 +1618,6 @@
       customTimeSlots = snapshot.val() || {};
       if (currentUser) {
         renderSchedule();
-        if (document.getElementById('availability-modal').style.display === 'flex') {
-          renderAvailabilityEditor();
-        }
       }
     });
 
@@ -1901,10 +1929,10 @@
 
       if (evalRes.status === 'full') {
         box.classList.add('match-full');
-        box.innerHTML = `<b>Haken gesetzt!</b> Gehakte Zeiträume am ${day}: ${dayListText}`;
+        box.innerHTML = `<b>Haken gesetzt!</b> Gehakte DSTT-Zeiträume am ${day}: ${dayListText}`;
       } else {
         box.classList.add('match-none');
-        box.innerHTML = `<b>Kein Haken für diesen Zeitraum.</b> Gehakte Zeiträume am ${day}: ${dayListText}`;
+        box.innerHTML = `<b>Kein Haken für diesen Zeitraum.</b> Gehakte DSTT-Zeiträume am ${day}: ${dayListText}`;
       }
     }
 
@@ -2071,7 +2099,7 @@
       searchInput.focus();
     });
 
-    // ZEITRÄUME-MODAL LOGIK (BIBEL-2-SPALTEN-LAYOUT, "FREI" ODER FAHRSCHÜLER)
+    // ZEITRÄUME-MODAL LOGIK (AUSSCHLIESSLICH UNVERÄNDERLICHER DSTT-STANDARD)
     let activeAvailStudentKey = null;
     let draftSlotChecks = {};
 
@@ -2087,8 +2115,8 @@
 
     function setAllDayChecks(day, checkedValue) {
       if (!draftSlotChecks[day]) draftSlotChecks[day] = {};
-      const eligibleSlots = getEligibleSlotsForDay(day);
-      eligibleSlots.forEach(slot => {
+      const dsttSlots = getFixedDsttPeriodsForDay(day);
+      dsttSlots.forEach(slot => {
         draftSlotChecks[day][slot.id] = !!checkedValue;
       });
       renderAvailabilityEditor();
@@ -2113,7 +2141,7 @@
 
       const tagSpan = document.createElement('span');
       tagSpan.className = 'avail-slot-tag';
-      tagSpan.textContent = slot.statusLabel;
+      tagSpan.textContent = 'DSTT';
 
       label.appendChild(chk);
       label.appendChild(textSpan);
@@ -2128,7 +2156,7 @@
       DAYS.forEach(day => {
         if (!draftSlotChecks[day]) draftSlotChecks[day] = {};
 
-        const eligibleSlots = getEligibleSlotsForDay(day);
+        const dsttSlots = getFixedDsttPeriodsForDay(day);
 
         const dayBox = document.createElement('div');
         dayBox.className = 'avail-day-box';
@@ -2147,14 +2175,14 @@
         allBtn.type = 'button';
         allBtn.className = 'mini-dur-btn';
         allBtn.textContent = 'Alle Haken';
-        allBtn.disabled = eligibleSlots.length === 0;
+        allBtn.disabled = dsttSlots.length === 0;
         allBtn.onclick = () => setAllDayChecks(day, true);
 
         const noneBtn = document.createElement('button');
         noneBtn.type = 'button';
         noneBtn.className = 'mini-dur-btn';
         noneBtn.textContent = 'Keine Haken';
-        noneBtn.disabled = eligibleSlots.length === 0;
+        noneBtn.disabled = dsttSlots.length === 0;
         noneBtn.onclick = () => setAllDayChecks(day, false);
 
         actions.appendChild(allBtn);
@@ -2164,36 +2192,29 @@
         dayHeader.appendChild(actions);
         dayBox.appendChild(dayHeader);
 
-        if (eligibleSlots.length === 0) {
-          const emptyNote = document.createElement('div');
-          emptyNote.className = 'avail-empty-note';
-          emptyNote.textContent = 'Keine Zeiträume mit „frei“ oder Fahrschüler eingetragen.';
-          dayBox.appendChild(emptyNote);
-        } else {
-          const columnsWrapper = document.createElement('div');
-          columnsWrapper.className = 'avail-bible-columns';
+        const columnsWrapper = document.createElement('div');
+        columnsWrapper.className = 'avail-bible-columns';
 
-          const leftCol = document.createElement('div');
-          leftCol.className = 'avail-bible-col';
+        const leftCol = document.createElement('div');
+        leftCol.className = 'avail-bible-col';
 
-          const rightCol = document.createElement('div');
-          rightCol.className = 'avail-bible-col';
+        const rightCol = document.createElement('div');
+        rightCol.className = 'avail-bible-col';
 
-          const splitIndex = Math.ceil(eligibleSlots.length / 2);
+        const splitIndex = Math.ceil(dsttSlots.length / 2);
 
-          eligibleSlots.forEach((slot, idx) => {
-            const itemEl = createSlotCheckItem(day, slot);
-            if (idx < splitIndex) {
-              leftCol.appendChild(itemEl);
-            } else {
-              rightCol.appendChild(itemEl);
-            }
-          });
+        dsttSlots.forEach((slot, idx) => {
+          const itemEl = createSlotCheckItem(day, slot);
+          if (idx < splitIndex) {
+            leftCol.appendChild(itemEl);
+          } else {
+            rightCol.appendChild(itemEl);
+          }
+        });
 
-          columnsWrapper.appendChild(leftCol);
-          columnsWrapper.appendChild(rightCol);
-          dayBox.appendChild(columnsWrapper);
-        }
+        columnsWrapper.appendChild(leftCol);
+        columnsWrapper.appendChild(rightCol);
+        dayBox.appendChild(columnsWrapper);
 
         container.appendChild(dayBox);
       });
@@ -2207,11 +2228,11 @@
 
       DAYS.forEach(day => {
         cleaned[day] = {};
-        const daySlots = getSlotsForDay(day);
-        daySlots.forEach(slot => {
+        const dsttSlots = getFixedDsttPeriodsForDay(day);
+        dsttSlots.forEach(slot => {
           const val = !!(draftSlotChecks[day] && draftSlotChecks[day][slot.id] === true);
           cleaned[day][slot.id] = val;
-          if (val && isSlotEligibleForPeriodSelection(day, slot.id)) savedChecksCount++;
+          if (val) savedChecksCount++;
         });
       });
 
@@ -2843,7 +2864,7 @@
         <li>Selbstgewählte 4-stellige Zugangs-PIN</li>
         <li>Zeitpunkt der Erstellung des Profils</li>
         <li>Ausbildungsbezogene Status-Vermerke des Fahrlehrers (GS/AS, GFA, VR, SW, SF, PV, individuelle Notizen) sowie die Freigabe zur selbstständigen Terminanfrage</li>
-        <li>Vom Fahrlehrer nach Rücksprache gesetzte Auswahl-Haken für eingetragene Wochentags-Zeiträume</li>
+        <li>Vom Fahrlehrer nach Rücksprache gesetzte Auswahl-Haken für die festen DSTT-Wochentags-Zeiträume</li>
         <li>Gebuchte bzw. angefragte Fahrstunden-Zeiten, Fahrt-Typen, Notizen und gewählte Abholorte</li>
       </ul>
       <p>
