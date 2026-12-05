@@ -987,7 +987,6 @@
         <button id="modal-pause-btn" class="btn-mil hidden" style="border-color: var(--color-pause);">Pause</button>
         <button id="modal-reset-btn" class="btn-mil hidden" style="border-color: var(--text-dim);">-</button>
         <button id="modal-save-btn" class="btn-mil">Speichern</button>
-        <button id="modal-cancel-btn" class="btn-mil btn-alert">Abbrechen</button>
       </div>
     </div>
   </div>
@@ -1200,7 +1199,6 @@
       return baseStatus;
     }
 
-    // Feste DSTT-Standardzeiträume für das Zeiträume-Auswahlfenster (unabhängig von Änderungen in der Übersicht)
     function getFixedDsttPeriodsForDay(day) {
       return DSTT_SLOTS_24
         .map((slot, idx) => ({
@@ -1253,6 +1251,18 @@
     let modalStudentContext = { day: null, slotId: null };
     let allModalStudentItems = [];
     const noteSaveTimers = {};
+
+    function discardStudentNoteTimer(firebaseKey, statusEl = null) {
+      if (firebaseKey && noteSaveTimers[firebaseKey]) {
+        clearTimeout(noteSaveTimers[firebaseKey]);
+        delete noteSaveTimers[firebaseKey];
+      }
+      if (statusEl) {
+        const hasSaved = !!(dbUsers[firebaseKey] && dbUsers[firebaseKey].notiz && dbUsers[firebaseKey].notiz.trim());
+        statusEl.textContent = hasSaved ? "Gespeichert" : "";
+        statusEl.classList.toggle("saved", hasSaved);
+      }
+    }
 
     function saveStudentNote(firebaseKey, noteText, statusEl = null) {
       if (!firebaseKey) return;
@@ -2025,7 +2035,6 @@
         topRow.appendChild(timesBtn);
         topRow.appendChild(deleteBtn);
 
-        // INFOBOX FÜR DAUERHAFTE NOTIZEN ZUM FAHRSCHÜLER
         const noteBox = document.createElement('div');
         noteBox.className = 'student-note-box';
 
@@ -2680,6 +2689,40 @@
       }
     }
 
+    function dismissBookingModalWithoutSaving() {
+      const noteTextarea = document.getElementById('modal-student-note-textarea');
+      const noteStatus = document.getElementById('modal-student-note-status');
+      if (noteTextarea && noteTextarea.dataset.studentKey) {
+        discardStudentNoteTimer(noteTextarea.dataset.studentKey, noteStatus);
+      }
+      currentTargetSlot = null;
+      document.getElementById('booking-modal').style.display = 'none';
+    }
+
+    document.getElementById('booking-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'booking-modal') {
+        dismissBookingModalWithoutSaving();
+      }
+    });
+
+    document.getElementById('availability-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'availability-modal') {
+        closeAvailabilityModal();
+      }
+    });
+
+    document.getElementById('time-clock-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'time-clock-modal') {
+        document.getElementById('time-clock-modal').style.display = 'none';
+      }
+    });
+
+    document.getElementById('legal-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'legal-modal') {
+        closeLegalModal();
+      }
+    });
+
     document.getElementById('modal-save-btn').onclick = () => {
       const location = document.getElementById('modal-location-select').value;
       const lessonType = document.getElementById('modal-lesson-type-select').value;
@@ -2739,11 +2782,6 @@
       flushModalStudentNote();
       const note = document.getElementById('modal-note-input').value.trim();
       updateSlot(currentTargetSlot, { status: "frei", location: "-", type: "Übungsfahrt", note: note });
-      document.getElementById('booking-modal').style.display = 'none';
-    };
-
-    document.getElementById('modal-cancel-btn').onclick = () => {
-      flushModalStudentNote();
       document.getElementById('booking-modal').style.display = 'none';
     };
 
