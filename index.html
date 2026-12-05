@@ -170,6 +170,29 @@
       border-color: var(--highlight-yellow) !important;
     }
 
+    .admin-student-search-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      align-items: center;
+    }
+
+    .admin-student-search-input {
+      flex: 1;
+      padding: 6px 8px;
+      background: #090c09;
+      border: 1px solid var(--highlight-yellow);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+    }
+
+    .admin-student-search-input:focus {
+      outline: none;
+      background: #050705;
+      box-shadow: 0 0 6px rgba(207, 161, 68, 0.35);
+    }
+
     /* DAY TABS NAVIGATION */
     .day-tabs {
       display: flex;
@@ -824,6 +847,10 @@
       </div>
 
       <h4 id="student-list-header" style="margin-top:10px; font-size: 0.95rem; color: var(--highlight-yellow); border-top: 1px solid var(--panel-border); padding-top: 6px;">FAHRSCHÜLER (0)</h4>
+      <div class="admin-student-search-row">
+        <input type="text" id="admin-student-search" class="admin-student-search-input" placeholder="Fahrschüler suchen (Vorname tippen...)" autocomplete="off">
+        <button type="button" id="admin-student-search-clear" class="btn-mil btn-alert hidden" style="padding: 5px 10px; font-size: 0.75rem;">X</button>
+      </div>
       <div id="student-list-manage" class="student-manage-list"></div>
     </div>
 
@@ -1521,6 +1548,11 @@
           .then(() => {
             alert(`Fahrschüler '${name}' in der Datenbank angelegt! Er kann sich jetzt anmelden.`);
             document.getElementById('new-student-name').value = "";
+            const adminSearchEl = document.getElementById('admin-student-search');
+            if (adminSearchEl) {
+              adminSearchEl.value = name;
+              renderManageStudentList();
+            }
           });
       } else {
         alert("Dieser Fahrschüler existiert bereits!");
@@ -1594,7 +1626,6 @@
         return;
       }
 
-      // Treffer, deren Vorname / Name mit den eingetippten Buchstaben beginnt, zuerst
       const startsWithMatches = allModalStudentItems.filter(item =>
         item.name.toLowerCase().startsWith(q)
       );
@@ -1726,23 +1757,43 @@
     function renderManageStudentList() {
       const manageContainer = document.getElementById('student-list-manage');
       const headerElement = document.getElementById('student-list-header');
+      const searchInput = document.getElementById('admin-student-search');
+      const clearBtn = document.getElementById('admin-student-search-clear');
       if (!manageContainer) return;
       manageContainer.innerHTML = "";
 
-      const studentEntries = Object.entries(dbUsers)
+      const allStudentEntries = Object.entries(dbUsers)
         .filter(([key, s]) => s && s.name)
         .sort((a, b) => a[1].name.localeCompare(b[1].name, 'de', { sensitivity: 'base' }));
 
       if (headerElement) {
-        headerElement.textContent = `FAHRSCHÜLER (${studentEntries.length})`;
+        headerElement.textContent = `FAHRSCHÜLER (${allStudentEntries.length})`;
       }
 
-      if (studentEntries.length === 0) {
-        manageContainer.innerHTML = `<div style="font-size:0.75rem; color:var(--text-dim);">Keine Fahrschüler vorhanden.</div>`;
+      const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
+
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', query.length === 0);
+      }
+
+      if (!query) {
         return;
       }
 
-      studentEntries.forEach(([key, student]) => {
+      const startsWithMatches = allStudentEntries.filter(([, s]) =>
+        s.name.toLowerCase().startsWith(query)
+      );
+      const containsMatches = allStudentEntries.filter(([, s]) =>
+        !s.name.toLowerCase().startsWith(query) && s.name.toLowerCase().includes(query)
+      );
+      const filteredEntries = [...startsWithMatches, ...containsMatches];
+
+      if (filteredEntries.length === 0) {
+        manageContainer.innerHTML = `<div style="font-size:0.75rem; color:var(--text-dim);">Kein passender Fahrschüler gefunden.</div>`;
+        return;
+      }
+
+      filteredEntries.forEach(([key, student]) => {
         const item = document.createElement('div');
         item.className = 'student-item';
 
@@ -1799,6 +1850,17 @@
         manageContainer.appendChild(item);
       });
     }
+
+    document.getElementById('admin-student-search').addEventListener('input', () => {
+      renderManageStudentList();
+    });
+
+    document.getElementById('admin-student-search-clear').addEventListener('click', () => {
+      const searchInput = document.getElementById('admin-student-search');
+      searchInput.value = "";
+      renderManageStudentList();
+      searchInput.focus();
+    });
 
     // ZEITRÄUME-MODAL LOGIK (BIBEL-2-SPALTEN-LAYOUT, "FREI" ODER FAHRSCHÜLER)
     let activeAvailStudentKey = null;
